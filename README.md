@@ -169,9 +169,9 @@ Sizes are from the verified local build. Minor differences are expected between 
 | `kilo-kit/packs/kilo-full-win-64.ps1` | 1,444,892,396 | 1377.96 MiB (1.35 GiB) |
 | `kilo-kit/packs/kilo-full-linux-64.sh` | 807,972,485 | 770.54 MiB |
 | `kilo-kit/packs/kilo-full-osx-arm64.sh` | 669,060,833 | 638.07 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,253,568,817 | 2.10 GiB |
-| `dist/kilo-kit-linux-64.zip` | 1,632,453,876 | 1.52 GiB |
-| `dist/kilo-kit-osx-arm64.zip` | 1,520,949,851 | 1.42 GiB |
+| `dist/kilo-kit-win-64.zip` | 2,253,575,785 | 2.10 GiB |
+| `dist/kilo-kit-linux-64.zip` | 1,632,460,278 | 1.52 GiB |
+| `dist/kilo-kit-osx-arm64.zip` | 1,520,956,253 | 1.42 GiB |
 | `dist/kilo-kit-vendor-assets.zip` | 1,221,164,903 | 1.14 GiB |
 
 ## Managing project files
