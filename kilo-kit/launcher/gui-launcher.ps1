@@ -7,6 +7,11 @@ $StateFile   = Join-Path $InternalDir ".state.json"
 $ProfileFile = Join-Path $InternalDir ".active-profile"
 $EnvDir      = Join-Path $InternalDir "env"
 
+# The GUI only needs the isolated environment; per-project sync runs when a
+# project is applied, so skip the cwd-dependent sync here.
+$KiloSkipSync = $true
+. (Join-Path $InternalDir "scripts\launch-env.ps1")
+
 function Load-State {
     $default = [ordered]@{ recent = @(); lastProfile = "core"; lastHost = ""; lastRemote = "" }
     if (Test-Path $StateFile) {
@@ -57,32 +62,11 @@ function Ensure-Profile([string]$TargetProfile, [System.Windows.Forms.Label]$Sta
     return ($p.ExitCode -eq 0)
 }
 
-function Ensure-RemoteCbm([string]$SshHost, [System.Windows.Forms.Label]$StatusLbl) {
-    $localBin = Join-Path $InternalDir "remote-bin\codebase-memory-mcp"
-    $StatusLbl.Text = "Checking SSH & remote cbm on '$SshHost'..."
-    $StatusLbl.Refresh()
-
-    & ssh -o BatchMode=yes -o ConnectTimeout=5 $SshHost "test -x ~/.kilo-remote/codebase-memory-mcp" 2>$null
-    if ($LASTEXITCODE -eq 0) { return $true }
-
-    & ssh -o BatchMode=yes -o ConnectTimeout=5 $SshHost "mkdir -p ~/.kilo-remote" 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        [System.Windows.Forms.MessageBox]::Show(
-            "Cannot connect to '$SshHost' without password.`nPlease verify ~/.ssh/config and passwordless SSH key auth (ssh $SshHost).",
-            "SSH Connection Failed", "OK", "Error"
-        ) | Out-Null
-        return $false
-    }
-
-    if (Test-Path $localBin) {
-        $StatusLbl.Text = "Auto-deploying remote cbm binary to '$SshHost' (one-time)..."
-        $StatusLbl.Refresh()
-        & scp -q $localBin "${SshHost}:~/.kilo-remote/codebase-memory-mcp"
-        if ($LASTEXITCODE -ne 0) { return $false }
-        & ssh -o BatchMode=yes $SshHost "chmod +x ~/.kilo-remote/codebase-memory-mcp" 2>$null
-        return ($LASTEXITCODE -eq 0)
-    }
-    return $true
+function Get-UserDir {
+    if (-not [string]::IsNullOrWhiteSpace($env:KILO_USER_DIR)) { return $env:KILO_USER_DIR }
+    $kitBase = Split-Path -Parent $InternalDir
+    if ((Split-Path -Leaf $InternalDir) -eq "_internal") { $kitBase = Split-Path -Parent $InternalDir }
+    return (Join-Path $kitBase "user")
 }
 
 function Apply-Project([string]$ProjDir, [string]$Profile, [bool]$IsHybrid, [string]$SshHost, [string]$RemotePath, [System.Windows.Forms.Label]$StatusLbl) {
@@ -96,10 +80,9 @@ function Apply-Project([string]$ProjDir, [string]$Profile, [bool]$IsHybrid, [str
     }
     if ($IsHybrid) {
         if ([string]::IsNullOrWhiteSpace($SshHost) -or [string]::IsNullOrWhiteSpace($RemotePath)) {
-            [System.Windows.Forms.MessageBox]::Show("Please fill in both SSH Host and Remote Path for Hybrid mode.", "kilo-kit", "OK", "Warning") | Out-Null
+            [System.Windows.Forms.MessageBox]::Show("Please fill in both SSH Host and Remote Path to seed .kilo-hybrid.md.", "kilo-kit", "OK", "Warning") | Out-Null
             return $false
         }
-        if (-not (Ensure-RemoteCbm $SshHost $StatusLbl)) { return $false }
     }
 
     $StatusLbl.Text = "Applying project template..."
@@ -107,10 +90,9 @@ function Apply-Project([string]$ProjDir, [string]$Profile, [bool]$IsHybrid, [str
     Push-Location $ProjDir
     try {
         if ($IsHybrid) {
-            [IO.File]::WriteAllText((Join-Path $ProjDir ".kilo-hybrid.env"), "SSH_HOST=$SshHost`nREMOTE_PATH=$RemotePath`n", [Text.UTF8Encoding]::new($false))
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $InternalDir "kilo-tpl.ps1") apply-hybrid $SshHost $RemotePath | Out-Null
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $InternalDir "kilo-tpl.ps1") hybrid $SshHost $RemotePath | Out-Null
         } else {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $InternalDir "kilo-tpl.ps1") apply | Out-Null
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $InternalDir "kilo-tpl.ps1") sync | Out-Null
         }
         if ($LASTEXITCODE -ne 0) { throw "kilo-tpl failed" }
     }
@@ -163,13 +145,13 @@ $chkFull.Checked = ($curProf -eq "full")
 $form.Controls.Add($chkFull)
 
 $chkHybrid = New-Object System.Windows.Forms.CheckBox
-$chkHybrid.Text = "Hybrid Mode: Mount Remote Linux Repo + Auto-Deploy Remote cbm"
+$chkHybrid.Text = "Hybrid Mode: Create .kilo-hybrid.md (remote build host / boards)"
 $chkHybrid.Location = New-Object System.Drawing.Point(16, 104)
 $chkHybrid.Size = New-Object System.Drawing.Size(490, 24)
 $form.Controls.Add($chkHybrid)
 
 $grpHybrid = New-Object System.Windows.Forms.GroupBox
-$grpHybrid.Text = "Remote Linux Settings (from ~/.ssh/config)"
+$grpHybrid.Text = "Seed values for .kilo-hybrid.md (optional, from ~/.ssh/config)"
 $grpHybrid.Location = New-Object System.Drawing.Point(16, 134)
 $grpHybrid.Size = New-Object System.Drawing.Size(498, 84)
 $grpHybrid.Enabled = $false
@@ -226,7 +208,7 @@ $btnClean.Size = New-Object System.Drawing.Size(66, 36)
 $form.Controls.Add($btnClean)
 
 $lblStatus = New-Object System.Windows.Forms.Label
-$lblStatus.Text = "Ready. (Zero-pollution mode: all tools isolated inside _internal)"
+$lblStatus.Text = "Ready. Zero-pollution mode: tools stay in _internal, personal data in user/."
 $lblStatus.Location = New-Object System.Drawing.Point(16, 276)
 $lblStatus.Size = New-Object System.Drawing.Size(498, 24)
 $lblStatus.ForeColor = [System.Drawing.Color]::DimGray
@@ -299,6 +281,9 @@ $btnDoctor.Add_Click({
     $lines = New-Object System.Collections.Generic.List[string]
     $ap = if (Test-Path $ProfileFile) { (Get-Content $ProfileFile -Raw).Trim() } else { "not initialized" }
     $lines.Add("Active Profile : $ap")
+    $lines.Add("User Dir       : $(Get-UserDir)")
+    $lines.Add("User Config    : $(Test-Path (Join-Path (Get-UserDir) 'config.json'))")
+    $lines.Add("User Env       : $(Test-Path (Join-Path (Get-UserDir) '.env'))")
     $lines.Add("Env Extracted  : $(Test-Path $EnvDir)")
     $lines.Add("Remote cbm Bin : $(Test-Path (Join-Path $InternalDir 'remote-bin\codebase-memory-mcp'))")
     $codeCmd = Get-Command "code.cmd","code" -ErrorAction SilentlyContinue | Select-Object -First 1

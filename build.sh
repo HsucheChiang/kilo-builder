@@ -49,7 +49,11 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
     cp -f "$BASE_DIR"/kilo-kit/*.sh "$BASE_DIR"/kilo-kit/*.ps1 \
           "$BASE_DIR/kilo-kit/kilo-tpl" "$BASE_DIR/kilo-kit/oc" \
           "$BASE_DIR/kilo-kit/THIRD_PARTY_NOTICES.md" "$INT_STAGE/"
+    cp -R "$BASE_DIR/kilo-kit/scripts" "$INT_STAGE/scripts"
     cp -R "$BASE_DIR/kilo-kit/licenses" "$BASE_DIR/kilo-kit/rules" "$INT_STAGE/"
+    cp -R "$BASE_DIR/kilo-kit/templates" "$ROOT_STAGE/templates"
+    # The personal space is never staged or packaged.
+    rm -rf "$ROOT_STAGE/user" "$INT_STAGE/user"
     cp -f "$BASE_DIR/kilo-kit/bin/$PLAT/"* "$INT_STAGE/bin/$PLAT/"
     cp -f "$BASE_DIR"/kilo-kit/packs/kilo-*-"$PLAT.$EXT" "$INT_STAGE/packs/"
 
@@ -97,7 +101,7 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
 
     ZIP_OUT="$BASE_DIR/dist/kilo-kit-$PLAT.zip"
     rm -f "$ZIP_OUT"
-    (cd "$STAGE_PARENT" && zip -rq "$ZIP_OUT" kilo-kit)
+    (cd "$STAGE_PARENT" && zip -rq "$ZIP_OUT" kilo-kit -x 'kilo-kit/user/*' -x 'kilo-kit/_internal/user/*')
     rm -rf "$STAGE_PARENT"
 
     echo "[OK] Created $ZIP_OUT"

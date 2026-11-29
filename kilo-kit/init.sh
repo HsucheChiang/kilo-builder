@@ -48,4 +48,4 @@ else
 fi
 
 echo "[DONE] Active profile: $PROFILE"
-echo "       Navigate to your project and run: $KIT_DIR/kilo-tpl apply"
+echo "       Navigate to your project and run the 'kilo' launcher (or: kilo-tpl sync)"

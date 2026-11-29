@@ -13,8 +13,16 @@ kilo-kit/opt/
 .kilo/
 .kilo-cache/
 .kilo-hybrid.env
+.opencode-state/
+.kilo-hybrid.md
+compile_flags.txt
+
+# Personal space: API keys, OAuth caches, and custom config never go to Git
+kilo-kit/user/
 
 # Logs and temporary files
 *.log
 *.tmp
 *.tar
+__pycache__/
+*.pyc

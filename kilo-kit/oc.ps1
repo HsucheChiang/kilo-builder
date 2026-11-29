@@ -1,25 +1,20 @@
 $ErrorActionPreference = "Stop"
-$KitDir = $PSScriptRoot
-$ProfileFile = Join-Path $KitDir ".active-profile"
+$InternalDir = $PSScriptRoot
+$ProfileFile = Join-Path $InternalDir ".active-profile"
 $Profile = if (Test-Path $ProfileFile) { (Get-Content $ProfileFile -Raw).Trim() } else { "core" }
 
-$StateDir = Join-Path $KitDir ".opencode-state"
-foreach ($sub in @("config", "data", "cache", "state")) {
-    New-Item -ItemType Directory -Force -Path (Join-Path $StateDir $sub) | Out-Null
-}
+# Resolve the personal space, isolate native auth/state, import user\.env,
+# and run an idempotent template sync before the CLI starts.
+. (Join-Path $InternalDir "scripts\launch-env.ps1")
 
 $ExtraPaths = @(
-    "$KitDir\bin\win-64",
-    "$KitDir\env",
-    "$KitDir\env\Scripts",
-    "$KitDir\env\Library\bin"
+    "$InternalDir\bin\win-64",
+    "$InternalDir\env",
+    "$InternalDir\env\Scripts",
+    "$InternalDir\env\Library\bin"
 ) -join ";"
 
 $env:PATH = "$ExtraPaths;$env:PATH"
-$env:XDG_CONFIG_HOME = "$StateDir\config"
-$env:XDG_DATA_HOME   = "$StateDir\data"
-$env:XDG_CACHE_HOME  = "$StateDir\cache"
-$env:XDG_STATE_HOME  = "$StateDir\state"
 
 # Point upstream opencode CLI to the project-specific cached config instead of a root opencode.json.
 $ProjectOpencodeConfig = Join-Path (Get-Location).Path ".kilo-cache\opencode.json"
@@ -29,16 +24,17 @@ if (Test-Path $ProjectOpencodeConfig) {
     $env:OPENCODE_CONFIG = $ProjectOpencodeConfig
 }
 
-if (($Profile -eq "full") -and (Test-Path "$KitDir\opt\ghidra")) {
-    $env:GHIDRA_INSTALL_DIR = "$KitDir\opt\ghidra"
+if (($Profile -eq "full") -and (Test-Path "$InternalDir\opt\ghidra")) {
+    $env:GHIDRA_INSTALL_DIR = "$InternalDir\opt\ghidra"
     # win-64 conda-forge JDK 25+ ships java.exe under Library\bin, so JAVA_HOME must be Library.
-    if (Test-Path "$KitDir\env\Library\bin\java.exe") {
-        $env:JAVA_HOME = "$KitDir\env\Library"
-    } elseif (Test-Path "$KitDir\env\Library\lib\jvm\bin\java.exe") {
-        $env:JAVA_HOME = "$KitDir\env\Library\lib\jvm"
+    if (Test-Path "$InternalDir\env\Library\bin\java.exe") {
+        $env:JAVA_HOME = "$InternalDir\env\Library"
+    } elseif (Test-Path "$InternalDir\env\Library\lib\jvm\bin\java.exe") {
+        $env:JAVA_HOME = "$InternalDir\env\Library\lib\jvm"
     } else {
-        $env:JAVA_HOME = "$KitDir\env"
+        $env:JAVA_HOME = "$InternalDir\env"
     }
 }
 
-& "$KitDir\bin\win-64\opencode.exe" @args
+& "$InternalDir\bin\win-64\opencode.exe" @args
+exit $LASTEXITCODE

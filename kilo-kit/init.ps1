@@ -138,4 +138,4 @@ if (Test-Path $CppcheckBin) {
 }
 
 Write-Host "[DONE] Active profile: $Profile" -ForegroundColor Green
-Write-Host "       Navigate to your project and run: $KitDir\kilo-tpl.ps1 apply"
+Write-Host "       Navigate to your project and run the 'kilo' launcher (or: kilo-tpl.ps1 sync)"

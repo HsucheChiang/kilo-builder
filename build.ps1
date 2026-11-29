@@ -87,6 +87,8 @@ with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as archive:
     for root, dirs, files in os.walk(src):
         dirs.sort()
         files.sort()
+        # Never package the personal space (keys, OAuth caches, custom config).
+        dirs[:] = [d for d in dirs if d != "user"]
         rel_root = os.path.relpath(root, src)
         rel_root = "" if rel_root == "." else rel_root.replace(os.sep, "/")
         for name in dirs:
@@ -131,7 +133,11 @@ foreach ($plat in @(
     }
 
     Copy-Item -Force "$BaseDir\kilo-kit\*.sh", "$BaseDir\kilo-kit\*.ps1", "$BaseDir\kilo-kit\kilo-tpl", "$BaseDir\kilo-kit\oc", "$BaseDir\kilo-kit\THIRD_PARTY_NOTICES.md" "$intStage\"
+    Copy-Item -Recurse -Force "$BaseDir\kilo-kit\scripts" "$intStage\scripts"
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\licenses", "$BaseDir\kilo-kit\rules" "$intStage\"
+    Copy-Item -Recurse -Force "$BaseDir\kilo-kit\templates" "$rootStage\templates"
+    # The personal space is never staged or packaged.
+    Remove-Item -Recurse -Force "$rootStage\user", "$intStage\user" -ErrorAction SilentlyContinue
     Copy-Item -Force "$BaseDir\kilo-kit\bin\$p\*" "$intStage\bin\$p\"
     Copy-Item -Force "$BaseDir\kilo-kit\packs\kilo-*-$p.$ext" "$intStage\packs\"
 

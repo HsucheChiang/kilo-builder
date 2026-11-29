@@ -1,0 +1,31 @@
+{
+    "_comment": "Copy this file to kilo-kit/user/config.json. Keys starting with _ are ignored. Top-level fields such as model and permission override the builtin defaults; provider merges by first-level key; mcp merges by first-level key, where false/{\"enabled\": false} removes an entry, true/{\"enabled\": true} keeps the builtin, and any other object replaces the block as a whole.",
+    "model": "openai/gpt-5",
+    "provider": {
+        "my-gateway": {
+            "npm": "@ai-sdk/openai-compatible",
+            "options": {
+                "baseURL": "https://llm.example.com/v1",
+                "apiKey": "{env:CUSTOM_LLM_KEY}"
+            },
+            "models": {
+                "my-model": {
+                    "name": "My Model"
+                }
+            }
+        }
+    },
+    "permission": {
+        "edit": "ask"
+    },
+    "mcp": {
+        "_comment": "Set a builtin MCP name to false to disable it. Here \"rea\": false turns off the heavy Ghidra server; change it to true or delete the line to restore the default.",
+        "rea": false,
+        "my-tools": {
+            "type": "local",
+            "command": ["/absolute/path/to/my-mcp-server", "--stdio"],
+            "enabled": false,
+            "timeout": 30000
+        }
+    }
+}

@@ -5,14 +5,13 @@ KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLAT="$( [ "$(uname -s)" = "Darwin" ] && echo "osx-arm64" || echo "linux-64" )"
 PROFILE="$( [ -f "$KIT_DIR/.active-profile" ] && cat "$KIT_DIR/.active-profile" || echo "core" )"
 
-STATE_DIR="$KIT_DIR/.opencode-state"
-mkdir -p "$STATE_DIR"/{config,data,cache,state}
+# Resolve the personal space, isolate native auth/state, import user/.env,
+# and run an idempotent template sync before the CLI starts.
+KILO_INTERNAL="$KIT_DIR"
+# shellcheck disable=SC1091
+. "$KIT_DIR/scripts/launch_env.sh"
 
 export PATH="$KIT_DIR/bin/$PLAT:$KIT_DIR/env/bin:$PATH"
-export XDG_CONFIG_HOME="$STATE_DIR/config"
-export XDG_DATA_HOME="$STATE_DIR/data"
-export XDG_CACHE_HOME="$STATE_DIR/cache"
-export XDG_STATE_HOME="$STATE_DIR/state"
 
 # Point upstream opencode CLI to the project-specific cached config instead of a root opencode.json.
 PROJECT_OPENCODE_CONFIG="$PWD/.kilo-cache/opencode.json"

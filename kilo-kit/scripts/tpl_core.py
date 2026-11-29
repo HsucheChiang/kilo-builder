@@ -1,0 +1,576 @@
+#!/usr/bin/env python3
+"""kilo-kit template engine.
+
+Single cross-platform implementation of project mounting. `kilo-tpl` and
+`kilo-tpl.ps1` are thin forwarders to this file so bash and PowerShell can
+never drift apart.
+
+Subcommands:
+  sync    (alias: apply)        idempotent project mount
+  hybrid  (alias: apply-hybrid) create .kilo-hybrid.md, then sync
+  clean                         remove generated project files
+
+Only the Python standard library is used. User config is plain JSON parsed
+with json.loads(); there is no hand-written JSONC parser.
+"""
+
+import json
+import os
+import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+KIT_INTERNAL = os.path.dirname(SCRIPT_DIR)
+if os.path.basename(KIT_INTERNAL) == "_internal":
+    KIT_BASE = os.path.dirname(KIT_INTERNAL)
+else:
+    KIT_BASE = KIT_INTERNAL
+
+MARKER = "# >>> kilo-tpl >>>"
+END_MARKER = "# <<< kilo-tpl <<<"
+EXCLUDE_ENTRIES = [
+    "kilo.code-workspace",
+    "opencode.json",
+    ".kilo/",
+    ".kilocode/",
+    ".kilocodeignore",
+    ".kilo-cache/",
+    ".kilo-hybrid.env",
+]
+
+HYBRID_TEMPLATE = """# Hybrid Mode: Remote Build Host & Boards
+
+- Remote build host (SSH): `ssh BUILD_HOST "cd REMOTE_PATH && make -j8"` - run heavy builds where the toolchain lives.
+- Linux board (SSH): `ssh root@BOARD_HOST` - deploy modules/binaries and read `dmesg` on the target.
+- Android board (ADB): `adb -s SERIAL push out/app /data/local/tmp/ && adb shell /data/local/tmp/app`.
+- Copy remote artifacts into `.kilo-cache/remote/` before local `rea`/`llvm-*` analysis (`scp` or `adb pull`).
+- Local side: edit sources, run `clang -fsyntax-only`, and analyze pulled binaries with `.kilo-cache/remote/` paths.
+- Keep credentials in `kilo-kit/user/.env`; this file only documents hosts and commands.
+"""
+
+
+class ConfigError(Exception):
+    pass
+
+
+def usage():
+    sys.stderr.write(
+        "Usage: tpl_core.py {sync|apply|hybrid|apply-hybrid|clean}\n"
+        "  sync                 apply builtin defaults + user/config.json + .kilo-hybrid.md\n"
+        "  hybrid [ssh] [path]  create .kilo-hybrid.md when missing, then sync\n"
+        "  clean                remove generated project files and caches\n"
+    )
+
+
+def platform_key():
+    if sys.platform.startswith("win"):
+        return "win-64"
+    if sys.platform == "darwin":
+        return "osx-arm64"
+    return "linux-64"
+
+
+def is_windows():
+    return platform_key() == "win-64"
+
+
+def join(*parts):
+    return os.path.normpath(os.path.join(*parts))
+
+
+def resolve_user_dir():
+    override = os.environ.get("KILO_USER_DIR", "").strip()
+    if override:
+        return os.path.abspath(os.path.expanduser(override))
+    return join(KIT_BASE, "user")
+
+
+def active_profile():
+    path = join(KIT_INTERNAL, ".active-profile")
+    try:
+        with open(path, "r", encoding="utf-8-sig") as handle:
+            profile = handle.read().strip()
+    except OSError:
+        return "core"
+    return profile if profile in ("core", "full") else "core"
+
+
+def is_inside_kit(path):
+    current = os.path.normcase(os.path.abspath(path))
+    kit = os.path.normcase(os.path.abspath(KIT_BASE))
+    return current == kit or current.startswith(kit + os.sep)
+
+
+def strip_comments(value):
+    if isinstance(value, dict):
+        return {
+            key: strip_comments(item)
+            for key, item in value.items()
+            if not (isinstance(key, str) and key.startswith("_"))
+        }
+    if isinstance(value, list):
+        return [strip_comments(item) for item in value]
+    return value
+
+
+def load_user_config(user_dir):
+    path = join(user_dir, "config.json")
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8-sig") as handle:
+            raw = handle.read()
+    except OSError:
+        return None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ConfigError(
+            "%s: line %d column %d: %s" % (path, exc.lineno, exc.colno, exc.msg)
+        )
+    if not isinstance(data, dict):
+        raise ConfigError("%s: top-level value must be a JSON object" % path)
+    return strip_comments(data)
+
+
+def java_home():
+    env_dir = join(KIT_INTERNAL, "env")
+    if is_windows():
+        library = join(env_dir, "Library")
+        if os.path.isfile(join(library, "bin", "java.exe")):
+            return library
+        jvm = join(library, "lib", "jvm")
+        if os.path.isfile(join(jvm, "bin", "java.exe")):
+            return jvm
+        return env_dir
+    jvm = join(env_dir, "lib", "jvm")
+    if os.path.isfile(join(jvm, "bin", "java")):
+        return jvm
+    return env_dir
+
+
+def node_exe():
+    env_dir = join(KIT_INTERNAL, "env")
+    if is_windows():
+        direct = join(env_dir, "node.exe")
+        if os.path.isfile(direct):
+            return direct
+        return join(env_dir, "Library", "bin", "node.exe")
+    return join(env_dir, "bin", "node")
+
+
+def cbm_entry(project):
+    name = "codebase-memory-mcp.exe" if is_windows() else "codebase-memory-mcp"
+    exe = join(KIT_INTERNAL, "bin", platform_key(), name)
+    cache = join(project, ".kilo-cache")
+    return {
+        "type": "local",
+        "command": [exe],
+        "enabled": True,
+        "environment": {
+            "CBM_CACHE_DIR": join(cache, "cbm"),
+            "CBM_RUNTIME_DIR": join(cache, "cbm-rt"),
+            "XDG_CONFIG_HOME": join(cache, "cfg"),
+            "XDG_CACHE_HOME": join(cache, "cache"),
+            "XDG_DATA_HOME": join(cache, "data"),
+        },
+    }
+
+
+def rea_entry():
+    entry = join(
+        KIT_INTERNAL, "opt", "rea", "node_modules", "rea-agents", "scripts", "rea.mjs"
+    )
+    if not os.path.isfile(entry):
+        return None
+    return {
+        "type": "local",
+        "command": [node_exe(), entry, "mcp"],
+        "enabled": False,
+        "timeout": 30000,
+        "environment": {
+            "GHIDRA_INSTALL_DIR": join(KIT_INTERNAL, "opt", "ghidra"),
+            "JAVA_HOME": java_home(),
+        },
+    }
+
+
+def builtin_instructions(profile):
+    items = [".kilo/rules/embedded-core.md"]
+    if profile == "full":
+        items.append(".kilo/rules/re-tools.md")
+    items.append(".kilo/rules/isolated-env.md")
+    return items
+
+
+def base_config(project, profile):
+    mcp = {"cbm": cbm_entry(project)}
+    if profile == "full":
+        rea = rea_entry()
+        if rea:
+            mcp["rea"] = rea
+    return {"instructions": builtin_instructions(profile), "mcp": mcp}
+
+
+def normalize_rule(value, kit_base):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    if not value:
+        return None
+    value = os.path.expanduser(value)
+    if not os.path.isabs(value):
+        value = join(kit_base, value)
+    return os.path.normpath(value)
+
+
+def assemble_instructions(builtin, user, project):
+    entries = [(item, item) for item in builtin]
+    custom = user.get("instructions") if isinstance(user, dict) else None
+    if isinstance(custom, str):
+        custom = [custom]
+    if isinstance(custom, list):
+        for value in custom:
+            resolved = normalize_rule(value, KIT_BASE)
+            if resolved:
+                entries.append((value.strip(), resolved))
+    hybrid = join(project, ".kilo-hybrid.md")
+    if os.path.isfile(hybrid):
+        entries.append((hybrid, hybrid))
+    seen = set()
+    unique = []
+    for raw, resolved in entries:
+        key = resolved if os.path.isabs(resolved) else join(project, resolved)
+        key = os.path.normcase(os.path.normpath(key))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(resolved)
+    return unique
+
+
+def merge_mcp(base, user):
+    """Merge user mcp entries with three minimal rules.
+
+    - False or {"enabled": False}: remove the entry from the final config.
+    - True or {"enabled": True}: keep the builtin definition unchanged
+      (ignored when the builtin has no such name).
+    - Any other object: add or replace the whole block.
+    """
+    result = dict(base)
+    if not isinstance(user, dict):
+        return result
+    for name, value in user.items():
+        if value is False:
+            result.pop(name, None)
+        elif value is True:
+            continue
+        elif isinstance(value, dict) and len(value) == 1 and "enabled" in value:
+            if value["enabled"] is False:
+                result.pop(name, None)
+            elif value["enabled"] is True:
+                continue
+            else:
+                result[name] = value
+        elif isinstance(value, dict):
+            result[name] = value
+    return result
+
+
+def build_config(project, user_dir, profile):
+    base = base_config(project, profile)
+    user = load_user_config(user_dir)
+    merged = dict(base)
+    if isinstance(user, dict):
+        for key, value in user.items():
+            if key == "instructions":
+                continue
+            if key == "mcp":
+                merged["mcp"] = merge_mcp(merged.get("mcp") or {}, value)
+            elif key == "provider":
+                if isinstance(value, dict) and isinstance(merged.get(key), dict):
+                    block = dict(merged[key])
+                    block.update(value)
+                    merged[key] = block
+                else:
+                    merged[key] = value
+            else:
+                merged[key] = value
+    merged["instructions"] = assemble_instructions(
+        base["instructions"], user, project
+    )
+    return merged
+
+
+def write_if_changed(path, text):
+    data = text.encode("utf-8")
+    try:
+        with open(path, "rb") as handle:
+            if handle.read() == data:
+                return False
+    except OSError:
+        pass
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)
+    return True
+
+
+def copy_if_changed(source, target):
+    try:
+        with open(source, "rb") as handle:
+            data = handle.read()
+    except OSError:
+        return False
+    try:
+        with open(target, "rb") as handle:
+            if handle.read() == data:
+                return False
+    except OSError:
+        pass
+    parent = os.path.dirname(target)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(target, "wb") as handle:
+        handle.write(data)
+    return True
+
+
+def isolated_env_md():
+    if is_windows():
+        return """# Isolated Toolchain PATH Rules (Windows)
+
+Kilo Code Agent shells do not inherit `terminal.integrated.env.windows` and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, or `binwalk` (when available), prepend the kit environment directories to `$env:PATH` (or call the executables directly from these directories).
+
+```powershell
+$env:PATH = "KIT_DIR_PLACEHOLDER\\env;KIT_DIR_PLACEHOLDER\\env\\Library\\bin;KIT_DIR_PLACEHOLDER\\env\\Scripts;$env:PATH"
+```
+
+Or invoke tools directly:
+- `KIT_DIR_PLACEHOLDER\\env\\python.exe`
+- `KIT_DIR_PLACEHOLDER\\env\\Library\\bin\\llvm-objdump.exe`
+- `KIT_DIR_PLACEHOLDER\\env\\Library\\bin\\cppcheck.exe`
+- `KIT_DIR_PLACEHOLDER\\env\\Scripts\\binwalk.exe` (if installed)
+""".replace("KIT_DIR_PLACEHOLDER", KIT_INTERNAL)
+    return """# Isolated Toolchain PATH Rules (Linux / macOS)
+
+Kilo Code Agent shells do not inherit `terminal.integrated.env.linux` (or `terminal.integrated.env.osx`) and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, or `binwalk` (when available), prepend the kit environment directory to `PATH` (or call the executables directly from this directory).
+
+```bash
+export PATH="KIT_DIR_PLACEHOLDER/env/bin:$PATH"
+```
+
+Or invoke tools directly:
+- `KIT_DIR_PLACEHOLDER/env/bin/python`
+- `KIT_DIR_PLACEHOLDER/env/bin/llvm-objdump`
+- `KIT_DIR_PLACEHOLDER/env/bin/cppcheck`
+- `KIT_DIR_PLACEHOLDER/env/bin/binwalk` (if installed)
+""".replace("KIT_DIR_PLACEHOLDER", KIT_INTERNAL)
+
+
+def workspace_doc(profile):
+    if is_windows():
+        path_value = "%s;%s;%s;%s;${env:PATH}" % (
+            join(KIT_INTERNAL, "bin", "win-64"),
+            join(KIT_INTERNAL, "env"),
+            join(KIT_INTERNAL, "env", "Scripts"),
+            join(KIT_INTERNAL, "env", "Library", "bin"),
+        )
+        key = "terminal.integrated.env.windows"
+        cache = "${workspaceFolder}\\.kilo-cache\\cache"
+        data = "${workspaceFolder}\\.kilo-cache\\data"
+    else:
+        path_value = "%s:%s:${env:PATH}" % (
+            join(KIT_INTERNAL, "bin", platform_key()),
+            join(KIT_INTERNAL, "env", "bin"),
+        )
+        key = (
+            "terminal.integrated.env.osx"
+            if sys.platform == "darwin"
+            else "terminal.integrated.env.linux"
+        )
+        cache = "${workspaceFolder}/.kilo-cache/cache"
+        data = "${workspaceFolder}/.kilo-cache/data"
+    env_map = {"PATH": path_value, "XDG_CACHE_HOME": cache, "XDG_DATA_HOME": data}
+    if profile == "full":
+        ghidra = join(KIT_INTERNAL, "opt", "ghidra")
+        if os.path.isdir(ghidra):
+            env_map["GHIDRA_INSTALL_DIR"] = ghidra
+            env_map["JAVA_HOME"] = java_home()
+    return {"folders": [{"path": "."}], "settings": {key: env_map}}
+
+
+def sync_rules(project, profile, changed):
+    rules_dir = join(project, ".kilo", "rules")
+    if copy_if_changed(
+        join(KIT_INTERNAL, "rules", "embedded-core.md"),
+        join(rules_dir, "embedded-core.md"),
+    ):
+        changed.append(".kilo/rules/embedded-core.md")
+    rea_source = join(KIT_INTERNAL, "rules", "re-tools.md")
+    rea_target = join(rules_dir, "re-tools.md")
+    if profile == "full" and os.path.isfile(rea_source):
+        if copy_if_changed(rea_source, rea_target):
+            changed.append(".kilo/rules/re-tools.md")
+    elif os.path.isfile(rea_target):
+        os.remove(rea_target)
+    if write_if_changed(join(rules_dir, "isolated-env.md"), isolated_env_md()):
+        changed.append(".kilo/rules/isolated-env.md")
+
+
+def sync_workspace(project, profile, changed):
+    text = json.dumps(workspace_doc(profile), indent=4) + "\n"
+    if write_if_changed(join(project, "kilo.code-workspace"), text):
+        changed.append("kilo.code-workspace")
+
+
+def sync_git_exclude(project):
+    git_info = join(project, ".git", "info")
+    if not os.path.isdir(git_info):
+        return
+    exclude = join(git_info, "exclude")
+    try:
+        with open(exclude, "r", encoding="utf-8-sig", errors="replace") as handle:
+            content = handle.read()
+    except OSError:
+        content = ""
+    if MARKER in content:
+        return
+    prefix = "" if (not content or content.endswith("\n")) else "\n"
+    block = (
+        prefix
+        + MARKER
+        + "\n"
+        + "\n".join(EXCLUDE_ENTRIES)
+        + "\n"
+        + END_MARKER
+        + "\n"
+    )
+    with open(exclude, "a", encoding="utf-8", newline="\n") as handle:
+        handle.write(block)
+
+
+def cmd_sync():
+    project = os.path.abspath(os.getcwd())
+    if is_inside_kit(project):
+        return 0
+    if not os.access(project, os.W_OK):
+        return 0
+    profile = active_profile()
+    try:
+        config = build_config(project, resolve_user_dir(), profile)
+    except ConfigError as exc:
+        sys.stderr.write("[ERROR] %s\n" % exc)
+        return 2
+
+    kilo_text = json.dumps(config, indent=4, sort_keys=True) + "\n"
+    opencode = {"$schema": "https://opencode.ai/config.json"}
+    opencode.update(config)
+    opencode_text = json.dumps(opencode, indent=4, sort_keys=True) + "\n"
+
+    changed = []
+    try:
+        cache = join(project, ".kilo-cache")
+        for name in ("cbm", "cbm-rt", "cfg"):
+            os.makedirs(join(cache, name), exist_ok=True)
+        if write_if_changed(join(project, ".kilo", "kilo.jsonc"), kilo_text):
+            changed.append(".kilo/kilo.jsonc")
+        if write_if_changed(join(cache, "opencode.json"), opencode_text):
+            changed.append(".kilo-cache/opencode.json")
+        sync_rules(project, profile, changed)
+        sync_workspace(project, profile, changed)
+        sync_git_exclude(project)
+    except OSError:
+        return 0
+
+    if changed:
+        sys.stdout.write("[OK] synced: %s\n" % ", ".join(changed))
+    return 0
+
+
+def cmd_hybrid(args):
+    project = os.path.abspath(os.getcwd())
+    if is_inside_kit(project):
+        return 0
+    if not os.access(project, os.W_OK):
+        return 0
+    values = [item for item in args if item]
+    host = values[0] if len(values) >= 1 else "buildbox"
+    remote = values[1] if len(values) >= 2 else "~/project"
+    target = join(project, ".kilo-hybrid.md")
+    if os.path.isfile(target):
+        sys.stdout.write("[OK] .kilo-hybrid.md already exists; left unchanged.\n")
+    else:
+        text = HYBRID_TEMPLATE.replace("BUILD_HOST", host).replace(
+            "REMOTE_PATH", remote
+        )
+        if write_if_changed(target, text):
+            sys.stdout.write(
+                "[OK] created .kilo-hybrid.md; edit it to describe your hosts and boards.\n"
+            )
+    return cmd_sync()
+
+
+def strip_exclude_block(project):
+    git_info = join(project, ".git", "info")
+    if not os.path.isdir(git_info):
+        return
+    exclude = join(git_info, "exclude")
+    if not os.path.isfile(exclude):
+        return
+    with open(exclude, "r", encoding="utf-8-sig", errors="replace") as handle:
+        lines = handle.read().splitlines()
+    result = []
+    skip = False
+    for line in lines:
+        if line == MARKER:
+            skip = True
+            continue
+        if line == END_MARKER:
+            skip = False
+            continue
+        if not skip:
+            result.append(line)
+    with open(exclude, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(result).rstrip("\n") + ("\n" if result else ""))
+
+
+def cmd_clean():
+    import shutil
+
+    project = os.path.abspath(os.getcwd())
+    if is_inside_kit(project):
+        sys.stderr.write("[ERROR] refusing to clean the kilo-kit directory itself.\n")
+        return 1
+    for name in EXCLUDE_ENTRIES + ["kilo.code-workspace", "opencode.json"]:
+        target = join(project, name.rstrip("/"))
+        if os.path.isdir(target) and not os.path.islink(target):
+            shutil.rmtree(target, ignore_errors=True)
+        elif os.path.exists(target):
+            try:
+                os.remove(target)
+            except OSError:
+                pass
+    strip_exclude_block(project)
+    sys.stdout.write("[OK] Project template and caches removed cleanly.\n")
+    return 0
+
+
+def main(argv):
+    if len(argv) < 2:
+        usage()
+        return 1
+    command = argv[1]
+    if command in ("sync", "apply"):
+        return cmd_sync()
+    if command in ("hybrid", "apply-hybrid"):
+        return cmd_hybrid(argv[2:])
+    if command == "clean":
+        return cmd_clean()
+    usage()
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

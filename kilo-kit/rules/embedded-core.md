@@ -6,6 +6,14 @@
 -This is a cross-compilation environment. **Never** include host system headers (`/usr/include`).
 -After modifying C/C++ files, run `cppcheck --enable=warning,portability <file>` on changed files to catch pointer, bounds, or memory issues, then verify with the project's single-module build command.
 
+### Compilation Database & Syntax Check Fallback
+
+-Prefer `compile_commands.json` for `clangd`, `clang -fsyntax-only`, and static analysis. Pass `-p <dir>` when it is not in the current directory.
+-If it is missing, silently try the project helper `scripts/clang-tools/gen_compile_commands.py`, then `compiledb make -n` (or pipe the project's `make -n` output into `compiledb`).
+-If the host has no complete build environment, parse `-I` and `-D` flags from `Makefile`, `Kbuild`, or `Android.bp` and write them to `compile_flags.txt` in the source root (or the affected module directory).
+-For kernel drivers, add `-D__KERNEL__` and the matching `--target=<triple>` automatically.
+-Never block on a missing compilation database and never ask the user for compiler parameters; degrade to `compile_flags.txt` and continue.
+
 ## 2. Build Artifacts & Crash Triage (Semi-Automated Workflow)
 -Keep unstripped binaries (built with `-g` debug symbols) on the build server for GDB/addr2line symbolication, and stage stripped deployment artifacts in a dedicated output folder for manual flashing onto the target board.
 -When analyzing core dumps or backtraces placed in `./crash_tmp/`:

@@ -1,42 +1,62 @@
 kilo-kit (Offline-First Embedded AI Development Kit)
 ====================================================
 
-Quick start
------------
+Quick start (zero config)
+-------------------------
 Windows:
-  1. Double-click Start-Kilo.vbs, or open a terminal and run kilo.cmd.
-  2. In the project directory, run:
-       C:\kilo-kit\kilo-kit\kilo.cmd doctor
-       C:\kilo-kit\kilo-kit\kilo.cmd full
+  1. Extract the zip, for example to C:\kilo-kit.
+  2. Open a terminal in your project and run:
        C:\kilo-kit\kilo-kit\kilo.cmd run
-     Use "kilo.cmd vscode" to apply the template and open the workspace.
+     Double-click Start-Kilo.vbs for the GUI launcher instead.
+  3. Complete the normal interactive login on first use. Credentials are
+     stored in C:\kilo-kit\kilo-kit\user\data and reused in every project.
 
 Linux:
   1. Extract the release zip, for example to ~/kilo-kit.
   2. In the project directory, run:
-       ~/kilo-kit/kilo-kit/kilo doctor
-       ~/kilo-kit/kilo-kit/kilo full
        ~/kilo-kit/kilo-kit/kilo run
-     Use "kilo vscode" for VS Code.
 
 macOS:
   1. If macOS blocks the downloaded bundle, run:
        xattr -dr com.apple.quarantine ~/kilo-kit/kilo-kit
   2. Double-click Start-Kilo.command, or in a project directory run:
-       ~/kilo-kit/kilo-kit/kilo doctor
-       ~/kilo-kit/kilo-kit/kilo full
        ~/kilo-kit/kilo-kit/kilo run
 
-What the commands do
---------------------
-  doctor  Show the active profile, environment readiness, bundled clang, and MCP paths.
-  full    Extract the full profile (adds clang, LLVM, Node, JDK 25, Ghidra, and REA).
+Every launch resolves the personal space, isolates Kilo/OpenCode auth and
+state under user/data, imports user/.env, and syncs the project template
+before starting. There is no manual apply step.
+
+Personal space
+--------------
+  user/.env     Any KEY=VALUE API keys. No vendor allow-list. Host terminal
+                variables always win. Start from templates/user.env.example.
+  user/config.json  Optional model, provider, permission, and private MCP
+                overrides. Start from templates/user-config.example.json.
+  user/data/    Native login/state caches, shared across all projects.
+  Set KILO_USER_DIR to keep the whole personal space in another fixed folder.
+
+Commands
+--------
+  doctor  Show the active profile, user dir, environment readiness, bundled
+          clang, and MCP paths.
+  full    Extract the full profile (adds clang, LLVM, Node, JDK 25, Ghidra, REA).
   core    Switch to the core profile (smaller environment without RE tools).
-  apply   Run _internal/kilo-tpl apply (or _internal/kilo-tpl.ps1 apply) to write the
-          project template: .kilo/kilo.jsonc, .kilo-cache/opencode.json, and rules.
-  run     Apply the template and launch the upstream OpenCode CLI.
-  vscode  Apply the template and open kilo.code-workspace in VS Code.
-  clean   Remove generated project files and caches.
+  run     Sync the template and launch the upstream OpenCode CLI.
+  vscode  Sync the template and open kilo.code-workspace in VS Code.
+  hybrid  Create .kilo-hybrid.md (plain-Markdown remote host/board notes),
+          then sync. Existing notes are never overwritten.
+  clean   Remove generated project files and caches. user/ and
+          .kilo-hybrid.md are preserved.
+
+  Low-level sync is also available: _internal/kilo-tpl sync (or
+  _internal\kilo-tpl.ps1 sync). "apply" is kept as an alias.
+
+Hybrid mode
+-----------
+  Run "kilo hybrid" (or _internal/kilo-tpl hybrid) in a project, then edit
+  .kilo-hybrid.md to describe the remote build host (SSH) and the Linux or
+  Android boards (SSH/ADB). Pull remote .ko/.so/firmware into
+  .kilo-cache/remote/ before local rea/llvm-* analysis.
 
 MCP servers
 -----------
@@ -53,5 +73,5 @@ Bundled clang
 
 Isolation
 ---------
-  All dependencies, licenses, and internal scripts are isolated under "_internal/".
-  Delete the "kilo-kit" folder to uninstall with no system trace.
+  All dependencies, licenses, internal scripts, and templates live under the kit folder.
+  Personal data is limited to user/. Delete the kit folder to uninstall with no system trace.

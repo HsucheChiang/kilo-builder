@@ -5,13 +5,28 @@
 ## Core features
 
 - **100% offline-first**: all runtimes, compilers, document tools, and MCP servers ship inside the kit. No network access is required at run time.
-- **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory.
+- **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory; personal data stays inside the kit's `user/` folder.
+- **Single personal space**: API keys, custom providers, private MCP servers, and native login caches all live in `kilo-kit/user/` and survive kit upgrades.
 - **Integrated code graph and reverse engineering**: `cbm` (`codebase-memory-mcp`) indexes the project, while `rea` adds Ghidra decompilation, cross-references, and binary analysis through MCP.
 - **Native Windows, Linux, and macOS support**: one build pipeline produces native `win-64`, `linux-64`, and `osx-arm64` release archives with POSIX-safe permissions.
 
-## End-user quick start
+## Architecture overview
 
-Download the release zip for your platform and extract it. The zip contains a `kilo-kit/` directory; use that directory as the kit root.
+Every release is three minimal blocks:
+
+- **Read-only tool base** (`bin/`, `opt/`, `env/`, `rules/`, packaged under `_internal/`): the isolated toolchain, MCP binaries, agent rules, and Ghidra/REA trees. Nothing is installed into the host system.
+- **Single mutable personal space** (`kilo-kit/user/`, or the directory named by `KILO_USER_DIR`): holds `.env` (any `KEY=VALUE` API keys), `config.json` (custom providers, models, MCP servers), and `data/` (native Kilo/OpenCode login and state caches). Everything personal is confined here.
+- **Optional per-project collaboration** (`.kilo-hybrid.md` in a project root): plain Markdown notes about remote build hosts and development boards. No JSON schema, safe to commit.
+
+Project output stays in the project: `.kilo/` (agent config and rules) and `.kilo-cache/` (indexes, runtime locks, remote artifacts). Delete the kit folder and no host trace remains.
+
+The whole template logic is one standard-library Python 3 script, `_internal/scripts/tpl_core.py`. `kilo-tpl` and `kilo-tpl.ps1` are thin forwarders to it, so Windows and Linux/macOS can never drift apart.
+
+## Start in 30 seconds (zero config)
+
+1. Extract the release zip for your platform.
+2. `cd` into any project.
+3. Run the kit launcher.
 
 ### Windows (PowerShell)
 
@@ -21,11 +36,8 @@ tar.exe -xf .\kilo-kit-win-64.zip -C C:\kilo-kit
 $Kit = "C:\kilo-kit\kilo-kit"
 
 Set-Location C:\path\to\project
-& "$Kit\kilo.cmd" doctor
-& "$Kit\kilo.cmd" full
-& "$Kit\_internal\kilo-tpl.ps1" apply
-& "$Kit\kilo.cmd" run      # apply + launch the CLI
-& "$Kit\kilo.cmd" vscode   # apply + open VS Code
+& "$Kit\kilo.cmd" run      # first run extracts the environment, syncs, then starts the CLI
+& "$Kit\kilo.cmd" vscode   # sync + open the VS Code workspace
 ```
 
 ### Linux
@@ -35,11 +47,8 @@ unzip -q kilo-kit-linux-64.zip -d "$HOME/kilo-kit"
 KIT="$HOME/kilo-kit/kilo-kit"
 
 cd /path/to/project
-"$KIT/kilo" doctor
-"$KIT/kilo" full
-"$KIT/_internal/kilo-tpl" apply
-"$KIT/kilo" run      # apply + launch the CLI
-"$KIT/kilo" vscode   # apply + open VS Code
+"$KIT/kilo" run      # first run extracts the environment, syncs, then starts the CLI
+"$KIT/kilo" vscode   # sync + open the VS Code workspace
 ```
 
 ### macOS
@@ -50,24 +59,94 @@ KIT="$HOME/kilo-kit/kilo-kit"
 xattr -dr com.apple.quarantine "$KIT"
 
 cd /path/to/project
-"$KIT/kilo" doctor
-"$KIT/kilo" full
-"$KIT/_internal/kilo-tpl" apply
-"$KIT/kilo" run      # apply + launch the CLI
-"$KIT/kilo" vscode   # apply + open VS Code
+"$KIT/kilo" run
+"$KIT/kilo" vscode
 ```
 
-`doctor` reports the active profile, environment readiness, bundled `clang`, and MCP paths. `full` extracts the full profile. `apply` writes the project template without launching anything. `run` and `vscode` apply the template automatically.
+No configuration is required to start. Every launch of `kilo`, `kilo.cmd`, or the raw CLI (`_internal/oc` on Linux/macOS, `oc.ps1` on Windows) first resolves the personal space, isolates native login/state under `user/data/`, imports `user/.env` when it exists, and runs an idempotent template sync before the main program starts. Interactive login is stored once and reused in every project.
+
+`doctor` reports the active profile, user dir, environment readiness, bundled `clang`, and MCP paths. `full` extracts the full profile. `run` and `vscode` sync automatically; `_internal/kilo-tpl sync` (Windows: `_internal\kilo-tpl.ps1 sync`) runs a sync without launching anything, and `apply` remains an alias.
+
+## Personal customization (any provider, private MCP)
+
+Copy the shipped templates into the personal space:
+
+```bash
+cd "$KIT"
+mkdir -p user
+cp templates/user.env.example user/.env
+cp templates/user-config.example.json user/config.json
+```
+
+Windows:
+
+```powershell
+Set-Location "C:\kilo-kit\kilo-kit"
+New-Item -ItemType Directory -Force user | Out-Null
+Copy-Item templates\user.env.example user\.env
+Copy-Item templates\user-config.example.json user\config.json
+```
+
+- **Any API key works.** `user/.env` is imported verbatim: every valid `KEY=VALUE` line is exported, with no vendor allow-list and no `kilo_*` naming convention. Blank lines and `#` comments are ignored, and quoted values are unquoted. Host terminal variables always win; the file never overwrites an inherited variable.
+- **Any OpenAI/Anthropic-compatible endpoint works.** Declare it under `provider` in `user/config.json` with a `baseURL`, and reference the secret with `{env:VARIABLE}` so the key stays in `.env`:
+  ```json
+  {
+    "provider": {
+      "my-gateway": {
+        "npm": "@ai-sdk/openai-compatible",
+        "options": { "baseURL": "https://llm.example.com/v1", "apiKey": "{env:CUSTOM_LLM_KEY}" },
+        "models": { "my-model": { "name": "My Model" } }
+      }
+    },
+    "model": "my-gateway/my-model"
+  }
+  ```
+- **Private MCP servers work too.** Add them under `mcp`; entries merge by first-level key, and a same-name entry replaces the builtin block as a whole.
+- **Toggle builtin MCP servers in one line.** Set a name to `false` (or `{"enabled": false}`) to drop it, for example `"mcp": { "rea": false }` to skip the heavy Ghidra server on a light machine. Set it to `true` (or `{"enabled": true}`) to keep the builtin definition, or delete the line to restore the default.
+- Keys starting with `_` (such as `_comment`) are ignored. Top-level fields like `model` and `permission` override the builtin defaults, and custom `instructions` are appended after the builtin rules.
+
+Changes take effect the next time you run `kilo`/`oc`; there is no manual `apply` step. `KILO_USER_DIR` can point the whole personal space at an external folder, for example a synced drive shared by several machines.
+
+## Hybrid mode (remote build host + boards)
+
+`kilo-tpl hybrid` creates `.kilo-hybrid.md` in the project root when it is missing, then syncs the project. It never overwrites an existing file, so the notes stay under your control.
+
+```bash
+"$KIT/_internal/kilo-tpl" hybrid            # create the template in the current project
+"$KIT/_internal/kilo-tpl" hybrid buildbox /home/me/bsp   # seed host/path values
+```
+
+```markdown
+# Hybrid Mode: Remote Build Host & Boards
+
+- Remote build host (SSH): `ssh buildbox "cd ~/bsp && make -j8"` - run heavy builds where the toolchain lives.
+- Linux board (SSH): `ssh root@board.local` - deploy modules and read `dmesg` on the target.
+- Android board (ADB): `adb -s SERIAL push out/app /data/local/tmp/ && adb shell /data/local/tmp/app`.
+- Copy remote artifacts into `.kilo-cache/remote/` before local `rea`/`llvm-*` analysis (`scp` or `adb pull`).
+```
+
+The file is mounted into the `instructions` array of both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json`, after the builtin rules and any custom rules from `user/config.json`. Edit it in plain Markdown: describe each host, how to reach it, and which commands run where. Agents then split work naturally: local `clang`/`cppcheck`/`rea` on pulled artifacts, remote SSH/ADB for builds, flashing, and logs. The shipped `re-tools.md` rule enforces pulling remote `.ko`/`.so`/firmware into `.kilo-cache/remote/` before local analysis.
+
+## Upgrading across versions
+
+The kit is read-only and the personal space is separate, so upgrades are a copy operation:
+
+1. Extract the new release next to the old kit.
+2. Copy the old `user/` folder into the new kit root (or keep using `KILO_USER_DIR` pointed at an external fixed directory).
+3. Delete the old kit.
+
+API keys, custom `config.json`, private MCP servers, and native login state in `user/data/` carry over unchanged. Release archives exclude `user/` entirely, so extracting a new version over an existing folder never deletes your personal space.
 
 ## VS Code and MCP servers
 
-Open `kilo.code-workspace` after `apply`, or use `kilo vscode`. In VS Code, open **Agent Behaviour -> MCP Servers**.
+Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open **Agent Behaviour -> MCP Servers**.
 
 - `cbm` is enabled by default. It stores its index under `.kilo-cache/cbm` and its runtime locks under `.kilo-cache/cbm-rt`.
 - `rea` is disabled by default to preserve the model context window. Enable it only for deep Ghidra/JDK 25 reverse engineering, then set `"enabled": false` again.
-- On Windows, local `rea` Ghidra supports native PE and DOS MZ binaries. To decompile Linux/Android ELF (`.so`/`.o`) binaries, run `rea` on Linux or use hybrid mode (`kilo.cmd apply-hybrid` on Windows, `kilo hybrid` on Unix).
+- On Windows, local `rea` Ghidra supports native PE and DOS MZ binaries. To decompile Linux/Android ELF (`.so`/`.o`) binaries, run `rea` on Linux or describe the remote host in `.kilo-hybrid.md`.
 - Cold-start note: the first `binary_session` call can report `runtime_unavailable` while the 5 s Java probe warms up; retry once.
   Warm runs finish in under a second, and the 30000 ms MCP timeout covers the client handshake rather than the Java probe.
+- The upstream OpenCode CLI reads `.kilo-cache/opencode.json`; do not create a project-root `opencode.json`.
 
 ## Profiles
 
@@ -95,13 +174,12 @@ Sizes are from the verified local build. Minor differences are expected between 
 | `dist/kilo-kit-osx-arm64.zip` | 1,520,949,851 | 1.42 GiB |
 | `dist/kilo-kit-vendor-assets.zip` | 1,221,164,903 | 1.14 GiB |
 
-## Project customization and cleanup
+## Managing project files
 
-- **Global settings**: put personal MCP servers, provider keys, and user-wide preferences in `~/.config/kilo/kilo.jsonc` (Windows: `%USERPROFILE%\.config\kilo\kilo.jsonc`). Project `apply` does not overwrite global settings.
-- **Custom rules**: add `.kilo/rules/<name>.md`. `apply` manages `embedded-core.md`, `re-tools.md`, and `isolated-env.md`, but preserves custom rule files.
-- **IDA backend**: set `REA_IDA_MCP_CONFIG` to an absolute IDA MCP registration JSON in the `rea.environment` block, enable `rea` for the session, then disable it again.
-- **Managed files**: `.kilo/kilo.jsonc`, `.kilo-cache/opencode.json`, `kilo.code-workspace`, and the managed rule files are overwritten by `apply`. Global settings and custom rule files are user-owned.
-- **Cleanup**: run `kilo-tpl clean` (Unix) or `kilo-tpl.ps1 clean` (Windows), or use `kilo clean`. This removes generated project files and caches without touching global settings.
+- **Managed files**: `.kilo/kilo.jsonc`, `.kilo-cache/opencode.json`, `kilo.code-workspace`, and the managed rule files (`embedded-core.md`, `re-tools.md` in the full profile, `isolated-env.md`) are overwritten by every sync. Keep personal changes in `user/` and project-specific notes in `.kilo-hybrid.md`.
+- **Custom rules**: add `.kilo/rules/<name>.md`; sync does not delete unknown rule files. To have them listed explicitly in `instructions`, put them in `user/config.json` as `instructions` entries (relative paths resolve against the kit root).
+- **IDA backend**: set `REA_IDA_MCP_CONFIG` to an absolute IDA MCP registration JSON in the `rea.environment` block of `user/config.json`, enable `rea` for the session, then disable it again.
+- **Cleanup**: run `kilo-tpl clean` (Unix) or `kilo-tpl.ps1 clean` (Windows), or use `kilo clean`. This removes generated project files and caches without touching `user/` or `.kilo-hybrid.md`.
 
 ## Building from source
 
@@ -120,7 +198,7 @@ apt-get download zip && dpkg-deb -x zip_*.deb root
 export PATH="$HOME/.local/zip-local/root/usr/bin:$PATH"
 ```
 
-Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/` and `kilo-kit/opt/`, which are intentionally excluded from Git. Verify the archive:
+Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, and `kilo-kit/packs/`, which are intentionally excluded from Git. Verify the archive:
 
 ```text
 SHA256: 27d42ed8797175c973a1d8d8a1468e217c62fd2115161d2a7c831efd2f98c880
@@ -154,6 +232,19 @@ cp -f pixi.lock kilo-kit/licenses/pixi.lock
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository layout, upgrade checkpoints, adding new tools or MCP servers, and the full pre-release verification checklist.
+
+## Roadmap
+
+- **v1.0.0** (shipped): offline `core`/`full` packs, three native platforms, project template, VS Code workspace, hybrid remote workspace.
+- **v1.1.0** (complete):
+  - One cross-platform engine, `kilo-kit/scripts/tpl_core.py`, with `sync` and `hybrid` subcommands; `kilo-tpl` and `kilo-tpl.ps1` are thin forwarders.
+  - Single personal space at `kilo-kit/user/` (override with `KILO_USER_DIR`) for `.env`, `config.json`, and native `data/`.
+  - Automatic, idempotent sync before every `kilo`/`oc` launch; no manual `apply` needed.
+  - Generic `KEY=VALUE` environment passthrough with no vendor allow-list, host variables always winning.
+  - Plain-Markdown hybrid notes in `.kilo-hybrid.md`, mounted into both generated configs.
+  - Compilation-database fallback and remote-binary pull rules in the shipped rule set.
+  - User templates, `user/` excluded from Git and from all release archives.
+- **Next**: evaluate per-project remote artifact caching and additional rule packs.
 
 ## License
 

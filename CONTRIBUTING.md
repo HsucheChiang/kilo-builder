@@ -22,8 +22,8 @@ kilo-builder/
 |   |   |-- Start-Kilo.vbs        Windows GUI launcher
 |   |   |-- kilo.cmd              Thin wrapper for _internal/kilo-cli.ps1
 |   |   |-- gui-launcher.ps1      Windows GUI logic
-|   |   |-- kilo-cli.ps1          Windows CLI dispatcher: run/vscode/apply/apply-hybrid/core/full/doctor/clean
-|   |   |-- kilo                  Unix TUI and dispatcher: run/vscode/apply/hybrid/core/full/doctor/clean
+|   |   |-- kilo-cli.ps1          Windows CLI dispatcher: run/vscode/hybrid/core/full/doctor/clean
+|   |   |-- kilo                  Unix TUI and dispatcher: run/vscode/hybrid/core/full/doctor/clean
 |   |   |-- Start-Kilo.command    macOS double-click launcher
 |   |   `-- README.txt            End-user quick start packaged at the zip root
 |   |-- licenses/                 Third-party notices and pixi.lock snapshot
@@ -34,10 +34,17 @@ kilo-builder/
 |   |-- rules/
 |   |   |-- embedded-core.md      Core agent rules
 |   |   `-- re-tools.md           Full-profile reverse-engineering rules
+|   |-- scripts/
+|   |   |-- tpl_core.py           Unified cross-platform engine: sync / hybrid / clean
+|   |   |-- launch_env.sh         POSIX personal-space, XDG, .env, and sync bootstrap
+|   |   `-- launch-env.ps1        Windows personal-space, XDG, .env, and sync bootstrap
+|   |-- templates/
+|   |   |-- user.env.example      Example personal .env (any KEY=VALUE, no allow-list)
+|   |   `-- user-config.example.json  Example personal config.json
 |   |-- init.ps1                  Windows environment extractor
 |   |-- init.sh                   Unix environment extractor
-|   |-- kilo-tpl.ps1              Windows project-template generator
-|   |-- kilo-tpl                  Unix project-template generator
+|   |-- kilo-tpl.ps1              Thin Windows forwarder to scripts/tpl_core.py
+|   |-- kilo-tpl                  Thin Unix forwarder to scripts/tpl_core.py
 |   |-- oc.ps1                    Windows upstream OpenCode launcher
 |   |-- oc                        Unix upstream OpenCode launcher
 |   `-- THIRD_PARTY_NOTICES.md
@@ -70,9 +77,18 @@ The build scripts stop with a clear error if either directory is missing.
 Both build scripts copy the same logical payload:
 
 - Top-level launchers: `Start-Kilo.vbs` + `kilo.cmd` on Windows, `Start-Kilo.command` + `kilo` on macOS, `kilo` on Linux.
-- `_internal/` scripts, `licenses/`, `rules/`, `bin/<platform>/`, and the matching platform packs.
+- `_internal/` scripts (including `scripts/`), `licenses/`, `rules/`, `bin/<platform>/`, and the matching platform packs.
+- `templates/` at the zip root, so users can copy `templates/user.env.example` and `templates/user-config.example.json` into `user/`.
 - `opt/ghidra` and `opt/rea` (created from `opt/rea-<platform>` with `.bin` directories stripped).
 - `remote-bin/codebase-memory-mcp` for non-Linux bundles.
+
+Both scripts must **never** stage or package the personal space `kilo-kit/user/`:
+
+- `build.ps1` removes staged `user/` directories and its zip walk skips any directory named `user`.
+- `build.sh` removes staged `user/` directories and passes `-x 'kilo-kit/user/*' -x 'kilo-kit/_internal/user/*'` to `zip`.
+- The same rule applies when refreshing `kilo-kit-vendor-assets.zip`: it is built from `kilo-kit/bin`, `kilo-kit/opt`, and `kilo-kit/packs` only and must never include `kilo-kit/user/`.
+
+Any change to which files are staged must be applied to both build scripts.
 
 Both scripts preserve POSIX mode metadata:
 
@@ -88,10 +104,10 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 
 ### OpenJDK and Ghidra
 
-- Windows: conda-forge JDK 25+ installs `java.exe` under `env\Library\bin`. `kilo-tpl.ps1` and `oc.ps1` must resolve `JAVA_HOME` to `env\Library`, then `env\Library\lib\jvm`, then `env`.
-- Unix: conda-forge JDK installs under `env/lib/jvm`. `kilo-tpl` and `oc` must resolve `JAVA_HOME` to `env/lib/jvm`, then `env`.
+- Windows: conda-forge JDK 25+ installs `java.exe` under `env\Library\bin`. `tpl_core.py` (`java_home`), `kilo-tpl.ps1`, and `oc.ps1` must resolve `JAVA_HOME` to `env\Library`, then `env\Library\lib\jvm`, then `env`.
+- Unix: conda-forge JDK installs under `env/lib/jvm`. `tpl_core.py` (`java_home`), `kilo-tpl`, and `oc` must resolve `JAVA_HOME` to `env/lib/jvm`, then `env`.
 - `GHIDRA_INSTALL_DIR` must point to `_internal/opt/ghidra`.
-- After changing JDK or Ghidra, run `kilo-tpl apply` in a temporary project and inspect `mcp.rea.environment.JAVA_HOME` and the generated `kilo.code-workspace`.
+- After changing JDK or Ghidra, run `kilo-tpl sync` in a temporary project and inspect `mcp.rea.environment.JAVA_HOME` and the generated `kilo.code-workspace`.
 - In pack listings, verify the generic path `channel/<platform>/openjdk-25.*`; do not hard-code a single build hash.
 
 ### Bundled clang
@@ -125,7 +141,7 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 ### cbm
 
 - `codebase-memory-mcp 0.12.1` honors `CBM_CACHE_DIR` and `CBM_RUNTIME_DIR`.
-- `kilo-tpl` and `kilo-tpl.ps1` must pre-create:
+- `kilo-kit/scripts/tpl_core.py` must pre-create:
   - `.kilo-cache/cbm`
   - `.kilo-cache/cbm-rt`
   - `.kilo-cache/cfg`
@@ -139,8 +155,13 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 
 ### Single config source
 
-- Every MCP change belongs in both `kilo-kit/kilo-tpl.ps1` and `kilo-kit/kilo-tpl`.
-- Every MCP entry must be written to both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json`.
+- All template generation lives in `kilo-kit/scripts/tpl_core.py`. Do not add generation logic to `kilo-tpl` or `kilo-tpl.ps1`; they are thin forwarders and must behave identically.
+- `sync` computes both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json` from one merged dictionary and writes a file only when its bytes change.
+- User overlays come from `<user_dir>/config.json`, parsed with the standard `json.loads()`. Do not add a hand-written JSONC parser. A syntax error must print the file, line, and column, and abort without writing.
+- `mcp` and `provider` merge by first-level key; a same-name entry replaces the builtin block wholesale. Never deep-merge `command`/`args` arrays.
+- `instructions` order is fixed: builtin rules, then `config.json` rules (relative paths resolved against the kit root), then the project `.kilo-hybrid.md` when present. Deduplicate while preserving order.
+- Launch environment (personal space, XDG isolation, `.env`, pre-launch sync) lives in `scripts/launch_env.sh` and `scripts/launch-env.ps1`. Keep both behaviorally identical; `user/.env` must never override an inherited host variable.
+- When testing personal-space overrides, point `KILO_USER_DIR` at a temporary directory and delete it afterwards; never commit a `user/` folder.
 - Do not generate legacy config trees or a project-root `opencode.json`.
 
 ## 4. Adding new tools or MCP servers
@@ -153,7 +174,7 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
    - Full, all platforms: `[feature.re.dependencies]`
    - Full, platform-specific: `[feature.re.target.<platform>.dependencies]`
 2. Run `pixi lock` or `pixi update <package>`.
-3. Update the isolated PATH guidance in both `kilo-tpl` and `kilo-tpl.ps1` if the binary does not land in the existing `env` paths.
+3. Update the isolated PATH guidance in `kilo-kit/scripts/tpl_core.py` (the `workspace_doc` and `isolated_env_md` helpers) if the binary does not land in the existing `env` paths.
 4. Add a `doctor` check for full-profile-only tools, similar to the bundled `clang` check.
 5. Update the relevant rule file if agents should prefer the new tool.
 
@@ -172,7 +193,7 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 2. Extend both `build.ps1` and `build.sh` so `opt/<component>-<platform>` is copied to `_internal/opt/<component>` and `.bin` directories are stripped.
 3. Install native and cross-platform trees with `npm install --prefix ... --os=<os> --cpu=<cpu>`. Native packages should be built on the target OS when possible.
 4. Declare Python packages in `[pypi-dependencies]` or `[feature.re.pypi-dependencies]` so `pixi-pack` bundles wheels. Prefer wheels over source distributions.
-5. Register the server in both project-template generators and both runtime config targets.
+5. Register the server in `base_config` in `kilo-kit/scripts/tpl_core.py`. Both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json` are generated from that single definition.
 6. Default new servers to `"enabled": false` unless they are lightweight and required for every task. Use `"timeout": 30000` for heavy cold starts.
 7. For STDIO servers, start the exact command manually and verify that it stays alive and speaks JSON-RPC on stdin/stdout.
 8. Update `kilo-kit/rules/re-tools.md` or a new rule file with stable tool names.
@@ -190,8 +211,9 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 
 ### Syntax and encoding
 
-- Run `PSParser::Tokenize` over every `.ps1` file.
-- Run `bash -n` over `build.sh`, `init.sh`, `kilo-tpl`, `oc`, and the top-level `kilo`.
+- Run `python -m py_compile kilo-kit/scripts/tpl_core.py`.
+- Run `PSParser::Tokenize` over every `.ps1` file, including `scripts/launch-env.ps1` and both launcher scripts.
+- Run `bash -n` over `build.sh`, `init.sh`, `kilo-tpl`, `oc`, `scripts/launch_env.sh`, and the top-level `kilo`.
 - Confirm UTF-8 without BOM for scripts, rules, and public documentation.
 - Confirm public documentation is ASCII-only English.
 - Confirm Unix scripts use LF line endings.
@@ -206,6 +228,8 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 ### Zip structure and permissions
 
 - Confirm every zip entry uses `/`, never `\`.
+- Confirm **no** entry starts with `kilo-kit/user/` or `kilo-kit/_internal/user/`, and that no API key or login cache leaks into any archive.
+- Confirm every archive contains `templates/user.env.example`, `templates/user-config.example.json`, and `_internal/scripts/tpl_core.py`.
 - For Linux and macOS zips, confirm `kilo`, `Start-Kilo.command`, `init.sh`, `kilo-tpl`, `oc`, `bin/<platform>/*`, `remote-bin/*`, and `opt/ghidra/support/analyzeHeadless` have POSIX `+x`.
 - Confirm all Unix scripts are LF-only and BOM-free.
 - Compare entry sets between `build.ps1` and `build.sh` output; they must match.
@@ -213,12 +237,23 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 ### Runtime smoke test
 
 - Extract the zip to a temporary directory outside the repository.
-- Run `init`/`full`, then `kilo-tpl apply`.
+- Run `init`/`full`, then `kilo-tpl sync`.
 - Confirm `.kilo/kilo.jsonc`, `.kilo-cache/opencode.json`, and `.kilo/rules/isolated-env.md` exist.
 - Confirm `cbm` indexes under `.kilo-cache/cbm` and `.kilo-cache/cbm-rt` with no host-cache changes.
 - Enable `rea`, call `binary_session`, `open_binary`, `binary_overview`, `analyze_function`, `xrefs`, and `close_binary`, then disable it.
 - Run `oc mcp list` / `oc.ps1 mcp list`.
 - Run `clean` and remove the temporary directory.
+
+### v1.1 personal-space smoke test
+
+- Point `KILO_USER_DIR` at a temporary directory.
+- Launch `kilo run` in an empty project and confirm `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json` appear without an explicit `apply`, and that XDG variables point under `<user_dir>/data/`.
+- Put `FOO=from-file` in `<user_dir>/.env`, run with `FOO` already set in the host environment, and confirm the host value survives; repeat with `FOO` unset and confirm it is exported. Confirm quoted values are unquoted and comments are ignored.
+- Put `_comment`, `model`, a same-name `mcp` entry with a different `command`, and an `instructions` entry into `<user_dir>/config.json`; confirm `_comment` disappears, `model` wins, the MCP block is replaced wholesale, and the custom rule is appended before `.kilo-hybrid.md`.
+- Introduce a JSON syntax error and confirm sync prints the file, line, and column and writes nothing.
+- Run `kilo-tpl hybrid`, confirm `.kilo-hybrid.md` is created once and never overwritten, and that both generated configs list it last in `instructions`.
+- Run `kilo-tpl clean`, confirm generated files and the legacy `.kilo-hybrid.env` are removed while `.kilo-hybrid.md` and the user directory remain.
+- Delete the temporary project and temporary user directory.
 
 ### Documentation and release data
 
@@ -235,4 +270,5 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 5. Run `build.ps1` or `build.sh`.
 6. Run the syntax, encoding, pack, zip, and runtime checks above.
 7. Refresh the artifact sizes in `README.md`.
-8. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).
+8. Confirm no release archive contains `kilo-kit/user/` or login state, and that `kilo-kit-vendor-assets.zip` was built without `kilo-kit/user/`.
+9. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).

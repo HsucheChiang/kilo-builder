@@ -35,3 +35,10 @@
 
 ## 5. LIEF Path Handling on Windows
 - On Windows, `lief.parse(str_path)` returns `None` for non-ASCII paths. Always pass a binary file object (`open(path, "rb")`) or `bytes` (`list(Path(path).read_bytes())`) instead.
+
+### Remote Binary Analysis Rule (Hybrid Mode)
+
+- Never pass a remote path to local `rea` (Ghidra) or local `llvm-*`/`objdump` tools. They cannot open an SSH or ADB path and will hang or fail.
+- Pull the artifact into the local quarantine directory first: `scp <host>:<remote-module.ko> .kilo-cache/remote/` for Linux SSH targets, or `adb pull <remote-lib.so> .kilo-cache/remote/` for Android boards.
+- Analyze only the pulled copy under `.kilo-cache/remote/`, and re-pull after every rebuild so the local copy never goes stale.
+- Keep remote-side actions (build, `insmod`, `dmesg`, `logcat`) on the remote host; the local `rea`/`clang`/`llvm-*` tools work exclusively on files already pulled into `.kilo-cache/remote/`.

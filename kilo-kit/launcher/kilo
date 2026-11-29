@@ -7,6 +7,14 @@ PROFILE_FILE="$INTERNAL/.active-profile"
 
 chmod +x "$INTERNAL/init.sh" "$INTERNAL/kilo-tpl" "$INTERNAL/oc" 2>/dev/null || true
 
+# Personal space, native auth isolation, and user/.env import. The template
+# sync runs after the profile is ensured, so skip the source-time sync here.
+KILO_INTERNAL="$INTERNAL"
+KILO_SYNC_DONE=1
+export KILO_SYNC_DONE
+# shellcheck disable=SC1091
+. "$INTERNAL/scripts/launch_env.sh"
+
 get_profile() {
     if [ -f "$PROFILE_FILE" ]; then cat "$PROFILE_FILE"; else echo "core"; fi
 }
@@ -20,46 +28,13 @@ ensure_env() {
     fi
 }
 
-ensure_remote_cbm() {
-    local host="$1"
-    local local_bin="$INTERNAL/remote-bin/codebase-memory-mcp"
-    if ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" "test -x ~/.kilo-remote/codebase-memory-mcp" 2>/dev/null; then
-        return 0
-    fi
-    if ! ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" "mkdir -p ~/.kilo-remote" 2>/dev/null; then
-        echo "[ERROR] Passwordless SSH to '$host' failed. Check ~/.ssh/config and SSH keys."
-        return 1
-    fi
-    if [ -f "$local_bin" ]; then
-        echo "[kilo] Auto-deploying remote cbm to ${host}:~/.kilo-remote/..."
-        scp -q "$local_bin" "${host}:~/.kilo-remote/codebase-memory-mcp"
-        ssh -o BatchMode=yes "$host" "chmod +x ~/.kilo-remote/codebase-memory-mcp"
-    fi
+sync_project() {
+    "$INTERNAL/kilo-tpl" sync >/dev/null 2>&1 || true
 }
 
 run_hybrid() {
-    local host="$1"
-    local rpath="$2"
-    local rkit="$3"
-    if [ -z "$host" ] || [ -z "$rpath" ] || [ -z "$rkit" ]; then
-        if [ -f ".kilo-hybrid.env" ]; then
-            # shellcheck disable=SC1091
-            source ".kilo-hybrid.env"
-            read -rp "Reuse saved remote ($SSH_HOST:$REMOTE_PATH, kit $REMOTE_KIT)? [Y/n]: " ans
-            [[ "$ans" =~ ^[Nn]$ ]] && { SSH_HOST=""; REMOTE_PATH=""; REMOTE_KIT=""; }
-        fi
-        if [ -z "$SSH_HOST" ] || [ -z "$REMOTE_PATH" ]; then
-            read -rp "SSH Host alias (from ~/.ssh/config): " SSH_HOST
-            read -rp "Remote absolute path (e.g. /home/user/bsp): " REMOTE_PATH
-        fi
-        if [ -z "$REMOTE_KIT" ]; then
-            read -rp "Remote kit absolute path (e.g. /tmp/kilo-kit): " REMOTE_KIT
-        fi
-        host="$SSH_HOST"; rpath="$REMOTE_PATH"; rkit="$REMOTE_KIT"
-    fi
     ensure_env "$(get_profile)"
-    printf "SSH_HOST=%s\nREMOTE_PATH=%s\nREMOTE_KIT=%s\n" "$host" "$rpath" "$rkit" > ".kilo-hybrid.env"
-    "$INTERNAL/kilo-tpl" apply-hybrid "$host" "$rpath" "$rkit"
+    "$INTERNAL/kilo-tpl" hybrid "$@"
 }
 
 run_doctor() {
@@ -68,7 +43,11 @@ run_doctor() {
     echo "=== kilo-kit Doctor ==="
     echo "OS             : $os"
     echo "Active Profile : $prof"
+    echo "User Dir       : $KILO_USER_DIR"
+    echo "User Config    : $( [ -f "$KILO_USER_DIR/config.json" ] && echo "yes" || echo "no (optional)" )"
+    echo "User Env       : $( [ -f "$KILO_USER_DIR/.env" ] && echo "yes" || echo "no (optional)" )"
     echo "Env Ready      : $( [ -d "$INTERNAL/env" ] && echo "Yes" || echo "No (auto-extracts on first run)" )"
+    echo "Hybrid Notes   : $( [ -f ".kilo-hybrid.md" ] && echo "yes" || echo "no" )"
     if [ "$os" = "Darwin" ] && xattr -p com.apple.quarantine "$KIT_ROOT/kilo" >/dev/null 2>&1; then
         echo "macOS Gatekeep : Quarantined! Run: xattr -cr \"$KIT_ROOT\""
     fi
@@ -85,11 +64,6 @@ run_doctor() {
             echo "Bundled clang  : MISSING"
         fi
     fi
-    if [ -f ".kilo-hybrid.env" ]; then
-        # shellcheck disable=SC1091
-        source ".kilo-hybrid.env"
-        ssh -o BatchMode=yes -o ConnectTimeout=5 "$SSH_HOST" "true" 2>/dev/null && echo "SSH ($SSH_HOST) : OK" || echo "SSH ($SSH_HOST) : FAILED"
-    fi
 }
 
 # Interactive Headless TUI when invoked without arguments
@@ -99,10 +73,11 @@ if [ $# -eq 0 ]; then
     echo "============================================================"
     echo "  kilo-kit  |  Mode: $CUR_PROF ($ENV_TAG)"
     echo "  Project   |  $PWD"
+    echo "  User Dir  |  $KILO_USER_DIR"
     echo "============================================================"
-    echo "  [1] Launch OpenCode CLI  (auto-init + apply + start)"
-    echo "  [2] Setup VS Code Workspace (Local / Remote-SSH)"
-    echo "  [3] Setup Hybrid Mode (Local Board + Remote Linux SSH)"
+    echo "  [1] Launch OpenCode CLI  (auto-init + sync + start)"
+    echo "  [2] Setup VS Code Workspace"
+    echo "  [3] Create/Refresh .kilo-hybrid.md (Hybrid Mode)"
     echo "  [4] Switch Toolset: CORE <-> FULL"
     echo "  [5] Run Doctor (Self-Check)"
     echo "  [6] Clean Template Files from This Project"
@@ -111,13 +86,13 @@ if [ $# -eq 0 ]; then
     read -rp "  Select [0-6] (Enter = 1): " choice
     choice="${choice:-1}"
     case "$choice" in
-        1) ensure_env "$(get_profile)"; "$INTERNAL/kilo-tpl" apply; exec "$INTERNAL/oc" ;;
-        2) ensure_env "$(get_profile)"; "$INTERNAL/kilo-tpl" apply ;;
+        1) ensure_env "$(get_profile)"; sync_project; exec "$INTERNAL/oc" ;;
+        2) ensure_env "$(get_profile)"; sync_project ;;
         3) run_hybrid ;;
         4)
             next="$( [ "$(get_profile)" = "full" ] && echo "core" || echo "full" )"
             ensure_env "$next"
-            [ -f "kilo.code-workspace" ] && "$INTERNAL/kilo-tpl" apply
+            sync_project
             ;;
         5) run_doctor ;;
         6) "$INTERNAL/kilo-tpl" clean; rm -f .kilo-hybrid.env ;;
@@ -128,15 +103,15 @@ fi
 
 CMD="$1"; shift
 case "$CMD" in
-    run)    ensure_env "$(get_profile)"; if [ ! -f ".kilo-hybrid.env" ]; then "$INTERNAL/kilo-tpl" apply; fi; exec "$INTERNAL/oc" "$@" ;;
-    vscode) ensure_env "$(get_profile)"; if [ ! -f ".kilo-hybrid.env" ]; then "$INTERNAL/kilo-tpl" apply; fi ;;
-    hybrid) run_hybrid "$1" "$2" "$3" ;;
-    core)   ensure_env "core" ;;
-    full)   ensure_env "full" ;;
+    run)    ensure_env "$(get_profile)"; sync_project; exec "$INTERNAL/oc" "$@" ;;
+    vscode) ensure_env "$(get_profile)"; sync_project ;;
+    hybrid|apply-hybrid) run_hybrid "$@" ;;
+    core)   ensure_env "core"; sync_project ;;
+    full)   ensure_env "full"; sync_project ;;
     doctor) run_doctor ;;
     clean)  "$INTERNAL/kilo-tpl" clean; rm -f .kilo-hybrid.env ;;
     *)
-        echo "Usage: $0 [ (no args: TUI) | run | vscode | hybrid <host> <path> <remote-kit> | core | full | doctor | clean ]"
+        echo "Usage: $0 [ (no args: TUI) | run | vscode | hybrid [ssh] [path] | core | full | doctor | clean ]"
         exit 1
         ;;
 esac
