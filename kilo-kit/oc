@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -e
+
+KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PLAT="$( [ "$(uname -s)" = "Darwin" ] && echo "osx-arm64" || echo "linux-64" )"
+PROFILE="$( [ -f "$KIT_DIR/.active-profile" ] && cat "$KIT_DIR/.active-profile" || echo "core" )"
+
+STATE_DIR="$KIT_DIR/.opencode-state"
+mkdir -p "$STATE_DIR"/{config,data,cache,state}
+
+export PATH="$KIT_DIR/bin/$PLAT:$KIT_DIR/env/bin:$PATH"
+export XDG_CONFIG_HOME="$STATE_DIR/config"
+export XDG_DATA_HOME="$STATE_DIR/data"
+export XDG_CACHE_HOME="$STATE_DIR/cache"
+export XDG_STATE_HOME="$STATE_DIR/state"
+
+# Point upstream opencode CLI to the project-specific cached config instead of a root opencode.json.
+PROJECT_OPENCODE_CONFIG="$PWD/.kilo-cache/opencode.json"
+if [ -f "$PROJECT_OPENCODE_CONFIG" ]; then
+    # CBM requires CBM_RUNTIME_DIR to exist before startup; recreate it if the user removed it.
+    mkdir -p "$PWD/.kilo-cache/cbm-rt"
+    export OPENCODE_CONFIG="$PROJECT_OPENCODE_CONFIG"
+fi
+
+if [ "$PROFILE" = "full" ] && [ -d "$KIT_DIR/opt/ghidra" ]; then
+    export GHIDRA_INSTALL_DIR="$KIT_DIR/opt/ghidra"
+    # Conda-forge openjdk installs under env/lib/jvm on Linux/macOS; fall back to env if absent.
+    if [ -x "$KIT_DIR/env/lib/jvm/bin/java" ]; then
+        export JAVA_HOME="$KIT_DIR/env/lib/jvm"
+    elif [ -x "$KIT_DIR/env/bin/java" ]; then
+        export JAVA_HOME="$KIT_DIR/env"
+    else
+        export JAVA_HOME="$KIT_DIR/env"
+    fi
+fi
+
+exec "$KIT_DIR/bin/$PLAT/opencode" "$@"

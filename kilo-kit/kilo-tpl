@@ -1,0 +1,234 @@
+#!/usr/bin/env bash
+set -e
+
+KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROFILE="$( [ -f "$KIT_DIR/.active-profile" ] && cat "$KIT_DIR/.active-profile" || echo "core" )"
+
+OS="$(uname -s)"
+if [ "$OS" = "Darwin" ]; then
+    PLAT="osx-arm64"
+    VSC_ENV_KEY="terminal.integrated.env.osx"
+else
+    PLAT="linux-64"
+    VSC_ENV_KEY="terminal.integrated.env.linux"
+fi
+
+EXCLUDE_FILE=".git/info/exclude"
+MARKER="# >>> kilo-tpl >>>"
+END_MARKER="# <<< kilo-tpl <<<"
+
+ACTION="$1"
+SSH_HOST="$2"
+REMOTE_PATH="$3"
+REMOTE_KIT="$4"
+
+case "$ACTION" in
+    apply|apply-hybrid)
+        if [ "$ACTION" = "apply-hybrid" ] && { [ -z "$SSH_HOST" ] || [ -z "$REMOTE_PATH" ] || [ -z "$REMOTE_KIT" ]; }; then
+            echo "Usage: $0 apply-hybrid <ssh-host> <remote-path> <remote-kit>"
+            exit 1
+        fi
+        if [ "$ACTION" = "apply-hybrid" ]; then
+            REMOTE_PATH="${REMOTE_PATH%/}"
+            REMOTE_KIT="${REMOTE_KIT%/}"
+        fi
+
+        EXTRA_VSC_ENV=""
+        EXTRA_WS_SETTINGS=""
+        REA_KILO_JSONC=""
+        REA_OPENCODE_JSON=""
+        REA_ENTRY="$KIT_DIR/opt/rea/node_modules/rea-agents/scripts/rea.mjs"
+
+        if [ "$PROFILE" = "full" ]; then
+            # Conda-forge openjdk installs under env/lib/jvm on Linux/macOS; fall back to env if absent.
+            if [ -x "$KIT_DIR/env/lib/jvm/bin/java" ]; then
+                JAVA_HOME_DIR="$KIT_DIR/env/lib/jvm"
+            elif [ -x "$KIT_DIR/env/bin/java" ]; then
+                JAVA_HOME_DIR="$KIT_DIR/env"
+            else
+                JAVA_HOME_DIR="$KIT_DIR/env"
+            fi
+            if [ -d "$KIT_DIR/opt/ghidra" ]; then
+                EXTRA_VSC_ENV=",
+            \"GHIDRA_INSTALL_DIR\": \"$KIT_DIR/opt/ghidra\",
+            \"JAVA_HOME\": \"$JAVA_HOME_DIR\""
+            fi
+            if [ -f "$REA_ENTRY" ]; then
+                REA_KILO_JSONC=",
+        \"rea\": {
+            \"type\": \"local\",
+            \"command\": [\"$KIT_DIR/env/bin/node\", \"$REA_ENTRY\", \"mcp\"],
+            \"enabled\": false,
+            \"timeout\": 30000,
+            \"environment\": {
+                \"GHIDRA_INSTALL_DIR\": \"$KIT_DIR/opt/ghidra\",
+                \"JAVA_HOME\": \"$JAVA_HOME_DIR\"
+            }
+        }"
+                REA_OPENCODE_JSON=",
+        \"rea\": {
+            \"type\": \"local\",
+            \"command\": [\"$KIT_DIR/env/bin/node\", \"$REA_ENTRY\", \"mcp\"],
+            \"enabled\": false,
+            \"timeout\": 30000,
+            \"environment\": {
+                \"GHIDRA_INSTALL_DIR\": \"$KIT_DIR/opt/ghidra\",
+                \"JAVA_HOME\": \"$JAVA_HOME_DIR\"
+            }
+        }"
+            fi
+        fi
+
+        if [ "$ACTION" = "apply-hybrid" ]; then
+            FOLDERS_JSON="[
+        { \"name\": \"Local (Board & Docs)\", \"path\": \".\" },
+        { \"name\": \"Remote ($SSH_HOST)\", \"uri\": \"remote-bridge://$SSH_HOST$REMOTE_PATH\" }
+    ]"
+            EXTRA_WS_SETTINGS=",
+        \"search.useRipgrep\": false"
+            CBM_REMOTE="mkdir -p '$REMOTE_PATH/.kilo-cache/cbm' '$REMOTE_PATH/.kilo-cache/cbm-rt' '$REMOTE_PATH/.kilo-cache/cfg' && CBM_CACHE_DIR='$REMOTE_PATH/.kilo-cache/cbm' CBM_RUNTIME_DIR='$REMOTE_PATH/.kilo-cache/cbm-rt' XDG_CONFIG_HOME='$REMOTE_PATH/.kilo-cache/cfg' '$REMOTE_KIT/_internal/bin/linux-64/codebase-memory-mcp'"
+            REA_REMOTE="GHIDRA_INSTALL_DIR='$REMOTE_KIT/_internal/opt/ghidra' JAVA_HOME='$REMOTE_KIT/_internal/env/lib/jvm' '$REMOTE_KIT/_internal/env/bin/node' '$REMOTE_KIT/_internal/opt/rea/node_modules/rea-agents/scripts/rea.mjs' mcp"
+            CBM_KILO_JSONC="\"cbm\": {
+            \"type\": \"local\",
+            \"command\": [\"ssh\", \"$SSH_HOST\", \"$CBM_REMOTE\"],
+            \"enabled\": true
+        }"
+            CBM_OPENCODE_JSON="\"cbm\": {
+            \"type\": \"local\",
+            \"command\": [\"ssh\", \"$SSH_HOST\", \"$CBM_REMOTE\"],
+            \"enabled\": true
+        }"
+            if [ "$PROFILE" = "full" ]; then
+                REA_KILO_JSONC=",
+        \"rea\": {
+            \"type\": \"local\",
+            \"command\": [\"ssh\", \"$SSH_HOST\", \"$REA_REMOTE\"],
+            \"enabled\": false,
+            \"timeout\": 30000
+        }"
+                REA_OPENCODE_JSON="$REA_KILO_JSONC"
+            fi
+        else
+            FOLDERS_JSON="[{ \"path\": \".\" }]"
+            CBM_KILO_JSONC="\"cbm\": {
+            \"type\": \"local\",
+            \"command\": [\"$KIT_DIR/bin/$PLAT/codebase-memory-mcp\"],
+            \"enabled\": true,
+            \"environment\": {
+                \"CBM_CACHE_DIR\": \"$PWD/.kilo-cache/cbm\",
+                \"CBM_RUNTIME_DIR\": \"$PWD/.kilo-cache/cbm-rt\",
+                \"XDG_CONFIG_HOME\": \"$PWD/.kilo-cache/cfg\",
+                \"XDG_CACHE_HOME\": \"$PWD/.kilo-cache/cache\",
+                \"XDG_DATA_HOME\": \"$PWD/.kilo-cache/data\"
+            }
+        }"
+            CBM_OPENCODE_JSON="\"cbm\": {
+            \"type\": \"local\",
+            \"command\": [\"$KIT_DIR/bin/$PLAT/codebase-memory-mcp\"],
+            \"enabled\": true,
+            \"environment\": {
+                \"CBM_CACHE_DIR\": \"$PWD/.kilo-cache/cbm\",
+                \"CBM_RUNTIME_DIR\": \"$PWD/.kilo-cache/cbm-rt\",
+                \"XDG_CONFIG_HOME\": \"$PWD/.kilo-cache/cfg\",
+                \"XDG_CACHE_HOME\": \"$PWD/.kilo-cache/cache\",
+                \"XDG_DATA_HOME\": \"$PWD/.kilo-cache/data\"
+            }
+        }"
+        fi
+
+        cat << EOF > ./kilo.code-workspace
+{
+    "folders": $FOLDERS_JSON,
+    "settings": {
+        "$VSC_ENV_KEY": {
+            "PATH": "$KIT_DIR/bin/$PLAT:$KIT_DIR/env/bin:\${env:PATH}",
+            "XDG_CACHE_HOME": "\${workspaceFolder}/.kilo-cache/cache",
+            "XDG_DATA_HOME": "\${workspaceFolder}/.kilo-cache/data"$EXTRA_VSC_ENV
+        }$EXTRA_WS_SETTINGS
+    }
+}
+EOF
+
+        mkdir -p .kilo/rules .kilo-cache/cbm .kilo-cache/cbm-rt .kilo-cache/cfg
+        cp "$KIT_DIR/rules/embedded-core.md" .kilo/rules/
+        if [ "$PROFILE" = "full" ] && [ -f "$KIT_DIR/rules/re-tools.md" ]; then
+            cp "$KIT_DIR/rules/re-tools.md" .kilo/rules/
+        else
+            rm -f .kilo/rules/re-tools.md
+        fi
+
+        cat << EOF > .kilo/kilo.jsonc
+{
+    "mcp": {
+        $CBM_KILO_JSONC$REA_KILO_JSONC
+    }
+}
+EOF
+
+        mkdir -p .kilo-cache
+        # Opencode CLI config is kept inside .kilo-cache so it never conflicts with Kilo Code's .kilo/kilo.jsonc.
+        cat << EOF > .kilo-cache/opencode.json
+{
+    "\$schema": "https://opencode.ai/config.json",
+    "instructions": [".kilo/rules/*.md"],
+    "mcp": {
+        $CBM_OPENCODE_JSON$REA_OPENCODE_JSON
+    }
+}
+EOF
+
+        # Agent shells do not inherit terminal.integrated.env settings, so inject the isolated toolchain PATH as a rule.
+        isolated_env_md="$(cat << 'EOF'
+# Isolated Toolchain PATH Rules (Linux / macOS)
+
+Kilo Code Agent shells do not inherit `VSC_ENV_KEY_PLACEHOLDER` and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, or `binwalk` (when available), prepend the kit environment directory to `PATH` (or call the executables directly from this directory).
+
+```bash
+export PATH="KIT_DIR_PLACEHOLDER/env/bin:$PATH"
+```
+
+Or invoke tools directly:
+- `KIT_DIR_PLACEHOLDER/env/bin/python`
+- `KIT_DIR_PLACEHOLDER/env/bin/llvm-objdump`
+- `KIT_DIR_PLACEHOLDER/env/bin/cppcheck`
+- `KIT_DIR_PLACEHOLDER/env/bin/binwalk` (if installed)
+EOF
+)"
+        isolated_env_md="${isolated_env_md//VSC_ENV_KEY_PLACEHOLDER/$VSC_ENV_KEY}"
+        isolated_env_md="${isolated_env_md//KIT_DIR_PLACEHOLDER/$KIT_DIR}"
+        printf '%s\n' "$isolated_env_md" > .kilo/rules/isolated-env.md
+
+        if [ -d .git/info ] && ! grep -q "$MARKER" "$EXCLUDE_FILE" 2>/dev/null; then
+            cat << EOF >> "$EXCLUDE_FILE"
+$MARKER
+kilo.code-workspace
+opencode.json
+.kilo/
+.kilocode/
+.kilocodeignore
+.kilo-cache/
+.kilo-hybrid.env
+$END_MARKER
+EOF
+        fi
+
+        echo "[OK] [$PLAT] [$PROFILE] [$ACTION] Project template applied."
+        echo "     GUI (Kilo Code): Open kilo.code-workspace in VS Code"
+        echo "     CLI (OpenCode):  Run $KIT_DIR/oc"
+        ;;
+    clean)
+        rm -rf kilo.code-workspace opencode.json .kilo .kilocode .kilocodeignore .kilo-cache
+        if [ -f "$EXCLUDE_FILE" ]; then
+            awk -v s="$MARKER" -v e="$END_MARKER" '
+                $0 == s { skip = 1; next }
+                $0 == e { skip = 0; next }
+                !skip { print }
+            ' "$EXCLUDE_FILE" > "${EXCLUDE_FILE}.tmp" && mv "${EXCLUDE_FILE}.tmp" "$EXCLUDE_FILE"
+        fi
+        echo "[OK] Project template and caches removed cleanly."
+        ;;
+    *)
+        echo "Usage: $0 {apply|apply-hybrid <ssh-host> <remote-path> <remote-kit>|clean}"
+        exit 1
+        ;;
+esac

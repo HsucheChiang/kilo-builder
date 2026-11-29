@@ -1,0 +1,51 @@
+[workspace]
+name = "kilo-embedded-kit"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64", "win-64"]
+
+# Core tools for all users (cross-platform: Win / Mac / Linux)
+[dependencies]
+ripgrep = "*"
+fd-find = "*"
+cppcheck = "*"
+poppler = "*"          # Provides pdfinfo / pdftotext
+pandoc = "*"
+python = "3.11.*"
+pip = "*"
+pandas = "*"
+openpyxl = "*"
+python-docx = "*"
+python-pptx = "*"
+pyserial = ">=3.5,<4"
+
+[pypi-dependencies]
+markitdown = { version = "*", extras = ["docx", "pdf", "pptx", "xlsx"] }   # Convert Office / PDF files to Markdown
+
+# Linux Server additions (avoid downloading unused packages on Windows)
+[target.linux-64.dependencies]
+tmux = "*"
+ccache = "*"
+# Uncomment for clangd diagnostics on smaller projects; keep commented on massive repos to prevent OOM
+# clang-tools = "*"
+
+# Optional: Reverse engineering module
+[feature.re.dependencies]
+nodejs = "22.*"        # Required for running REA MCP
+openjdk = ">=25,<26"   # Required for running Ghidra Headless (rea-agents@6.10.1 needs JDK 25+)
+llvm-tools = ">=23.1.6,<24"
+clang = ">=23.1.6,<24" # Bundled compiler driver for syntax checks and cross-target object/assembly generation
+
+[feature.re.pypi-dependencies]
+pyelftools = "*"
+lief = "*"
+capstone = "*"
+
+[feature.re.target.linux-64.dependencies]
+binwalk = ">=3.1.0,<4"
+
+[feature.re.target.osx-arm64.dependencies]
+binwalk = ">=3.1.0,<4"
+
+[environments]
+core = { solve-group = "default" }
+full = { features = ["re"], solve-group = "default" }

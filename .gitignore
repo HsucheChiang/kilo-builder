@@ -1,0 +1,20 @@
+# Build outputs
+dist/
+kilo-kit/packs/
+
+# Vendor binaries (download from GitHub Releases)
+kilo-kit/bin/
+kilo-kit/opt/
+
+# Local pixi state
+.pixi/
+
+# Local Kilo and OpenCode state
+.kilo/
+.kilo-cache/
+.kilo-hybrid.env
+
+# Logs and temporary files
+*.log
+*.tmp
+*.tar
