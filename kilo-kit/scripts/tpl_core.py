@@ -8,6 +8,7 @@ never drift apart.
 Subcommands:
   sync    (alias: apply)        idempotent project mount
   hybrid  (alias: apply-hybrid) create .kilo-hybrid.md, then sync
+  runtime-dir                   print the CBM daemon runtime directory
   clean                         remove generated project files
 
 Only the Python standard library is used. User config is plain JSON parsed
@@ -20,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -34,6 +36,11 @@ MARKER = "# >>> kilo-tpl >>>"
 END_MARKER = "# <<< kilo-tpl <<<"
 MCP_TIMEOUT_MS = 300000
 REMOTE_CACHE_FS = ("nfs", "nfs4", "9p")
+# POSIX AF_UNIX sun_path is 104 bytes on macOS (103 usable) and 108 on Linux.
+# The CBM daemon appends "cbm-daemon-<uid>/cbm-<16hex>.startup-v2.lock", so the
+# runtime directory must stay short enough for that suffix to fit.
+SUN_PATH_MAX = 103
+RUNTIME_SOCKET_RESERVE = 64
 EXCLUDE_ENTRIES = [
     "kilo.code-workspace",
     "opencode.json",
@@ -61,9 +68,10 @@ class ConfigError(Exception):
 
 def usage():
     sys.stderr.write(
-        "Usage: tpl_core.py {sync|apply|hybrid|apply-hybrid|clean}\n"
-        "  sync                 apply builtin defaults + user/config.json + .kilo-hybrid.md\n"
+        "Usage: tpl_core.py {sync|apply|hybrid|apply-hybrid|runtime-dir|clean}\n"
+        "  sync                 apply builtin defaults and user/config.json\n"
         "  hybrid [ssh] [path]  create .kilo-hybrid.md when missing, then sync\n"
+        "  runtime-dir          print the CBM daemon runtime directory\n"
         "  clean                remove generated project files and caches\n"
     )
 
@@ -165,6 +173,69 @@ def node_exe():
     return join(env_dir, "bin", "node")
 
 
+def _secure_dir(path):
+    """Create a 0700 directory owned by the current uid; refuse symlinks."""
+    try:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+        info = os.lstat(path)
+    except OSError as exc:
+        raise ConfigError("cannot create runtime directory %s: %s" % (path, exc))
+    if stat.S_ISLNK(info.st_mode):
+        raise ConfigError("runtime directory %s is a symlink" % path)
+    if not stat.S_ISDIR(info.st_mode):
+        raise ConfigError("runtime directory %s is not a directory" % path)
+    if hasattr(os, "getuid") and info.st_uid != os.getuid():
+        raise ConfigError(
+            "runtime directory %s is owned by uid %d, not %d"
+            % (path, info.st_uid, os.getuid())
+        )
+    try:
+        os.chmod(path, 0o700)
+    except OSError as exc:
+        raise ConfigError("cannot set 0700 on %s: %s" % (path, exc))
+    return path
+
+
+def _runtime_candidates():
+    """Ordered (parent, base) pairs for the decoupled POSIX runtime directory."""
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    candidates = []
+    if sys.platform != "darwin":
+        xdg = os.environ.get("XDG_RUNTIME_DIR", "")
+        if xdg:
+            candidates.append((xdg, os.path.join(xdg, "kc")))
+    candidates.append(("/tmp", os.path.join("/tmp", "kc-%d" % uid)))
+    return candidates
+
+
+def cbm_runtime_dir(project):
+    """Return the CBM daemon coordination directory for a project.
+
+    POSIX AF_UNIX addresses cannot exceed 103 bytes, so the daemon socket cannot
+    live under the project path. The directory is derived from a hash of the
+    real project path and placed in a short, user-owned 0700 directory. Windows
+    keeps the project-local layout.
+    """
+    if is_windows():
+        return join(project, ".kilo-cache", "cbm-rt")
+    digest = hashlib.sha256(os.path.realpath(project).encode("utf-8")).hexdigest()[:8]
+    for parent, base in _runtime_candidates():
+        leaf = os.path.join(base, digest)
+        if len(leaf.encode("utf-8")) + RUNTIME_SOCKET_RESERVE > SUN_PATH_MAX:
+            continue
+        if not os.path.isdir(parent) or not os.access(parent, os.W_OK):
+            continue
+        try:
+            _secure_dir(base)
+            _secure_dir(leaf)
+        except ConfigError:
+            continue
+        return leaf
+    raise ConfigError(
+        "no POSIX runtime directory fits the %d-byte socket limit" % SUN_PATH_MAX
+    )
+
+
 def cbm_entry(project):
     name = "codebase-memory-mcp.exe" if is_windows() else "codebase-memory-mcp"
     exe = join(KIT_INTERNAL, "bin", platform_key(), name)
@@ -176,7 +247,7 @@ def cbm_entry(project):
         "timeout": MCP_TIMEOUT_MS,
         "environment": {
             "CBM_CACHE_DIR": join(cache, "cbm"),
-            "CBM_RUNTIME_DIR": join(cache, "cbm-rt"),
+            "CBM_RUNTIME_DIR": cbm_runtime_dir(project),
             "XDG_CONFIG_HOME": join(cache, "cfg"),
             "XDG_CACHE_HOME": join(cache, "cache"),
             "XDG_DATA_HOME": join(cache, "data"),
@@ -605,8 +676,10 @@ def cmd_sync():
     changed = []
     try:
         cache = prepare_cache_dir(project)
-        for name in ("cbm", "cbm-rt", "cfg"):
+        for name in ("cbm", "cfg"):
             os.makedirs(join(cache, name), exist_ok=True)
+        # POSIX runtime sockets live outside the project to stay under sun_path.
+        cbm_runtime_dir(project)
         if write_if_changed(join(project, ".kilo", "kilo.jsonc"), kilo_text):
             changed.append(".kilo/kilo.jsonc")
         if write_if_changed(join(cache, "opencode.json"), opencode_text):
@@ -669,6 +742,16 @@ def strip_exclude_block(project):
         handle.write("\n".join(result).rstrip("\n") + ("\n" if result else ""))
 
 
+def cmd_runtime_dir():
+    project = os.path.abspath(os.getcwd())
+    try:
+        sys.stdout.write(cbm_runtime_dir(project) + "\n")
+    except ConfigError as exc:
+        sys.stderr.write("[ERROR] %s\n" % exc)
+        return 2
+    return 0
+
+
 def cmd_clean():
     project = os.path.abspath(os.getcwd())
     if is_inside_kit(project):
@@ -697,6 +780,8 @@ def main(argv):
         return cmd_sync()
     if command in ("hybrid", "apply-hybrid"):
         return cmd_hybrid(argv[2:])
+    if command == "runtime-dir":
+        return cmd_runtime_dir()
     if command == "clean":
         return cmd_clean()
     usage()

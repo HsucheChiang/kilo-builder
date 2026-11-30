@@ -141,17 +141,19 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 
 ### cbm
 
-- `codebase-memory-mcp 0.12.1` honors `CBM_CACHE_DIR` and `CBM_RUNTIME_DIR`.
-- `kilo-kit/scripts/tpl_core.py` must pre-create:
-  - `.kilo-cache/cbm`
-  - `.kilo-cache/cbm-rt`
-  - `.kilo-cache/cfg`
+- `codebase-memory-mcp 0.12.1` honors `CBM_CACHE_DIR` (index/config store) and `CBM_RUNTIME_DIR` (daemon socket coordination only).
+- `kilo-kit/scripts/tpl_core.py` pre-creates `.kilo-cache/cbm`, `.kilo-cache/cfg`, and the runtime directory.
 - Set only the `cbm` server environment in both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json`:
   - `CBM_CACHE_DIR = <project>/.kilo-cache/cbm`
-  - `CBM_RUNTIME_DIR = <project>/.kilo-cache/cbm-rt`
+  - `CBM_RUNTIME_DIR = <runtime dir from cbm_runtime_dir()>`
   - `XDG_CONFIG_HOME = <project>/.kilo-cache/cfg`
+- POSIX `AF_UNIX` `sun_path` is 104 bytes on macOS (103 usable) and 108 on Linux. The runtime directory is therefore decoupled from the project path and derived from `sha256(realpath(project))[:8]`:
+  - Linux: `$XDG_RUNTIME_DIR/kc/<hash8>` when set, writable, and short enough; otherwise `/tmp/kc-<uid>/<hash8>`.
+  - macOS: `/tmp/kc-<uid>/<hash8>` (never `$TMPDIR`, which is too long).
+  - Windows: `<project>/.kilo-cache/cbm-rt` (unchanged).
+  - Parents are created `0700`, must not be symlinks, and must be owned by the current uid. `tpl_core.py` rejects candidates that leave fewer than 64 bytes for `cbm-daemon-<uid>/cbm-<16hex>.sock`.
 - `CBM_RUNTIME_DIR` must exist before startup; otherwise the daemon fails with `secure daemon endpoint could not be created`.
-- `oc` and `oc.ps1` recreate `cbm-rt` before launch if the file was removed.
+- `oc` asks `tpl_core.py runtime-dir` to recreate the directory before launch; do not hardcode a runtime path in the launchers.
 - Keep all databases, locks, and logs under `.kilo-cache/`. A correct build produces zero-byte changes in the host home cache.
 
 ### Single config source
@@ -268,6 +270,7 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 - Run `kilo-tpl` and `oc` from a kit extracted under `/mnt/c`; both must exit with the clear native-filesystem error.
 - Confirm a kit on a native ext4/xfs path (including a real `/mnt/data` mount) passes; the check must use the detected filesystem type, not a `/mnt/*` string match.
 - Unit-test the macOS branch with sample `mount` output: APFS/local passes, `nfs`/`smbfs` blocks, and GNU `stat -c` is never called on Darwin.
+- Run `python -m unittest discover -s tests`; confirm a 150-character project path still yields a POSIX `CBM_RUNTIME_DIR` under 103 bytes and two projects get distinct directories.
 
 ### Documentation and release data
 
@@ -285,4 +288,5 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 6. Run the syntax, encoding, pack, zip, and runtime checks above.
 7. Refresh the artifact sizes in `README.md`.
 8. Confirm no release archive contains `kilo-kit/user/` or login state, and that `kilo-kit-vendor-assets.zip` was built without `kilo-kit/user/`.
+9. Confirm every release archive contains `_internal/opt/ghidra/Ghidra/Features/Decompiler/os/mac_arm_64/decompile` with size 3,324,216 and SHA-256 `01c029e6d546cae7fca04ea19977562cf0bf96a12889b9ede4f295dcd3cd5158`.
 9. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).

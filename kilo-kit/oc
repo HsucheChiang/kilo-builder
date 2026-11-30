@@ -33,8 +33,11 @@ export PATH="$KIT_DIR/bin/$PLAT:$KIT_DIR/env/bin:$PATH"
 # Point upstream opencode CLI to the project-specific cached config instead of a root opencode.json.
 PROJECT_OPENCODE_CONFIG="$PWD/.kilo-cache/opencode.json"
 if [ -f "$PROJECT_OPENCODE_CONFIG" ]; then
-    # CBM requires CBM_RUNTIME_DIR to exist before startup; recreate it if the user removed it.
-    mkdir -p "$PWD/.kilo-cache/cbm-rt"
+    # CBM_RUNTIME_DIR is owned by tpl_core.py; ask it to (re)create the directory.
+    CBM_PYTHON="$(kilo_python)"
+    if [ -n "$CBM_PYTHON" ]; then
+        "$CBM_PYTHON" "$KILO_INTERNAL/scripts/tpl_core.py" runtime-dir >/dev/null 2>&1 || true
+    fi
     export OPENCODE_CONFIG="$PROJECT_OPENCODE_CONFIG"
 fi
 

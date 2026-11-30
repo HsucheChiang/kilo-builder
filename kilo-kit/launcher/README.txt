@@ -65,7 +65,9 @@ Hybrid mode
 
 MCP servers
 -----------
-  cbm   Enabled by default. Indexes the project under .kilo-cache/cbm and .kilo-cache/cbm-rt.
+  cbm   Enabled by default. Indexes the project under .kilo-cache/cbm. On POSIX the daemon
+        socket dir stays outside the project: Linux uses $XDG_RUNTIME_DIR/kc/<hash8> or
+        /tmp/kc-<uid>/<hash8>; macOS uses /tmp/kc-<uid>/<hash8>. Windows keeps .kilo-cache/cbm-rt.
   rea   Disabled by default. Enable only for deep Ghidra/JDK 25 work from oc /mcp or
         user/config.json, then disable it. The first rea_binary_session call may need
         one retry while the Java probe warms up.
@@ -78,6 +80,11 @@ Bundled clang
   The full profile includes clang 23.1.6 for -fsyntax-only, -E, and native or cross-target
   -c/-S output. Inspect .o/.s files with llvm-objdump and Ghidra. On Windows, linking a full
   .exe is optional; -c is sufficient for isolated ABI and structure-offset checks.
+
+Ghidra
+------
+  The osx-arm64 build ships a native macOS arm64 Ghidra decompiler; Apple Silicon
+  users get decompilation without Rosetta.
 
 Isolation
 ---------

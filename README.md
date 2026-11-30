@@ -146,7 +146,7 @@ API keys, custom `config.json`, private MCP servers, and native login state in `
 
 Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open **Agent Behaviour -> MCP Servers**.
 
-- `cbm` is enabled by default. It stores its index under `.kilo-cache/cbm` and its runtime locks under `.kilo-cache/cbm-rt`.
+- `cbm` is enabled by default. It stores its index under `.kilo-cache/cbm`. On POSIX the daemon socket directory is kept outside the project to stay under the 103-byte `AF_UNIX` limit: Linux uses `$XDG_RUNTIME_DIR/kc/<hash8>` when available, otherwise `/tmp/kc-<uid>/<hash8>`; macOS always uses `/tmp/kc-<uid>/<hash8>`. Windows keeps `.kilo-cache/cbm-rt`.
 - `rea` is disabled by default (`"enabled": false`) to preserve the model context window. Enable it only for deep Ghidra/JDK 25 work from `oc` `/mcp` or with `{"mcp": {"rea": {"enabled": true}}}` in `user/config.json`, then disable it again.
 - Start ELF triage with `llvm-readelf`, `llvm-nm`, and `llvm-objdump`; escalate to `rea` only for C pseudocode, structure offsets, `vtable` resolution, or stripped-function recovery, and only on Linux/WSL2/macOS.
 - Fatal `rea` errors (`"retryable": false`, `target_format_unsupported`, `capability_unavailable`, `provider_unavailable`, timeout) are never retried; fall back to `llvm-tools` or report the environment limit. Only parameter/state mistakes may be fixed and retried once.
@@ -163,6 +163,8 @@ Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open 
 
 The bundled `clang` supports `-fsyntax-only`, `-E`, and native or cross-target `-c`/`-S` output. The resulting `.o`/`.s` files can be inspected with `llvm-objdump` and Ghidra. On Windows, linking a full `.exe` is optional; `-c` is sufficient for isolated ABI and structure-offset checks.
 
+The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple Silicon users get decompilation without Rosetta.
+
 ## Release artifact sizes
 
 Sizes are from the verified local build. Minor differences are expected between packaging tools.
@@ -175,9 +177,9 @@ Sizes are from the verified local build. Minor differences are expected between 
 | `kilo-kit/packs/kilo-full-win-64.ps1` | 1,444,892,396 | 1377.96 MiB (1.35 GiB) |
 | `kilo-kit/packs/kilo-full-linux-64.sh` | 807,972,485 | 770.54 MiB |
 | `kilo-kit/packs/kilo-full-osx-arm64.sh` | 669,060,833 | 638.07 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,253,595,529 | 2.10 GiB (2,149.20 MiB) |
-| `dist/kilo-kit-linux-64.zip` | 1,632,479,998 | 1.52 GiB |
-| `dist/kilo-kit-osx-arm64.zip` | 1,520,975,973 | 1.42 GiB |
+| `dist/kilo-kit-win-64.zip` | 2,254,815,290 | 2.10 GiB (2,150.37 MiB) |
+| `dist/kilo-kit-linux-64.zip` | 1,633,699,759 | 1.52 GiB |
+| `dist/kilo-kit-osx-arm64.zip` | 1,522,195,734 | 1.42 GiB |
 | `dist/kilo-kit-vendor-assets.zip` | 1,221,164,903 | 1.14 GiB |
 
 ## Managing project files
