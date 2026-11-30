@@ -180,7 +180,7 @@ Sizes are from the verified local build. Minor differences are expected between 
 | `dist/kilo-kit-win-64.zip` | 2,254,815,290 | 2.10 GiB (2,150.37 MiB) |
 | `dist/kilo-kit-linux-64.zip` | 1,633,699,759 | 1.52 GiB |
 | `dist/kilo-kit-osx-arm64.zip` | 1,522,195,734 | 1.42 GiB |
-| `dist/kilo-kit-vendor-assets.zip` | 1,221,164,903 | 1.14 GiB |
+| `dist/kilo-kit-vendor-assets.zip` | 1,222,381,506 | 1.14 GiB |
 
 ## Managing project files
 
@@ -206,10 +206,10 @@ apt-get download zip && dpkg-deb -x zip_*.deb root
 export PATH="$HOME/.local/zip-local/root/usr/bin:$PATH"
 ```
 
-Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, and `kilo-kit/packs/`, which are intentionally excluded from Git. Verify the archive:
+Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, and `kilo-kit/THIRD_PARTY_NOTICES.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive:
 
 ```text
-SHA256: 27d42ed8797175c973a1d8d8a1468e217c62fd2115161d2a7c831efd2f98c880
+SHA256: 968322640893bdafa61faca9a8b44622ee03cd86821253e78c7288bc91b143d9
 ```
 
 The build scripts stop with a clear error if either directory is missing.

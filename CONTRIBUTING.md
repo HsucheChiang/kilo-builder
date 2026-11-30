@@ -69,7 +69,7 @@ kilo-builder/
 The `kilo-kit/bin` and `kilo-kit/opt` source trees are distributed as `kilo-kit-vendor-assets.zip` on the GitHub Releases page and are intentionally excluded from Git. Extract the archive to the repository root before building and verify:
 
 ```text
-SHA256: 27d42ed8797175c973a1d8d8a1468e217c62fd2115161d2a7c831efd2f98c880
+SHA256: 968322640893bdafa61faca9a8b44622ee03cd86821253e78c7288bc91b143d9
 ```
 
 The build scripts stop with a clear error if either directory is missing.
@@ -86,7 +86,7 @@ Both scripts must **never** stage or package the personal space `kilo-kit/user/`
 
 - `build.ps1` removes staged `user/` directories and its zip walk skips any directory named `user`.
 - `build.sh` removes staged `user/` directories and passes `-x 'kilo-kit/user/*' -x 'kilo-kit/_internal/user/*'` to `zip`.
-- The same rule applies when refreshing `kilo-kit-vendor-assets.zip`: it is built from `kilo-kit/bin`, `kilo-kit/opt`, and `kilo-kit/packs` only and must never include `kilo-kit/user/`.
+- The same rule applies when refreshing `kilo-kit-vendor-assets.zip`: it is built from `kilo-kit/bin`, `kilo-kit/opt`, `kilo-kit/licenses`, and `kilo-kit/THIRD_PARTY_NOTICES.md` only and must never include `kilo-kit/user/`. `kilo-kit/packs` ships inside the platform bundles.
 
 Any change to which files are staged must be applied to both build scripts.
 
