@@ -11,10 +11,13 @@ Windows:
   3. Complete the normal interactive login on first use. Credentials are
      stored in C:\kilo-kit\kilo-kit\user\data and reused in every project.
 
-Linux:
-  1. Extract the release zip, for example to ~/kilo-kit.
+Linux / WSL2:
+  1. Extract with native unzip into the Linux filesystem, for example
+     ~/dev/kilo-kit. Do not run the kit from 9p/NFS/SMB (for example /mnt/c).
   2. In the project directory, run:
-       ~/kilo-kit/kilo-kit/kilo run
+       ~/dev/kilo-kit/kilo-kit/kilo run
+     Projects on /mnt/c or NFS get .kilo-cache linked to
+     /tmp/$USER/kilo-cache-<hash> automatically.
 
 macOS:
   1. If macOS blocks the downloaded bundle, run:
@@ -32,6 +35,8 @@ Personal space
                 variables always win. Start from templates/user.env.example.
   user/config.json  Optional model, provider, permission, and private MCP
                 overrides. Start from templates/user-config.example.json.
+                MCP objects deep-merge, so {"mcp":{"rea":{"enabled":true}}}
+                is enough; incomplete entries warn and are skipped.
   user/data/    Native login/state caches, shared across all projects.
   Set KILO_USER_DIR to keep the whole personal space in another fixed folder.
 
@@ -61,9 +66,12 @@ Hybrid mode
 MCP servers
 -----------
   cbm   Enabled by default. Indexes the project under .kilo-cache/cbm and .kilo-cache/cbm-rt.
-  rea   Disabled by default. Enable it only for deep Ghidra/JDK 25 reverse engineering,
-        then set "enabled": false again. The first binary_session call may need one retry
-        while the Java probe warms up.
+  rea   Disabled by default. Enable only for deep Ghidra/JDK 25 work from oc /mcp or
+        user/config.json, then disable it. The first rea_binary_session call may need
+        one retry while the Java probe warms up.
+        Start ELF triage with llvm-readelf, llvm-nm, and llvm-objdump; use rea for C
+        pseudocode, structure offsets, vtable, or stripped functions (Linux/WSL2/macOS).
+        Never retry fatal rea errors; fix parameter/state errors and retry at most once.
 
 Bundled clang
 -------------

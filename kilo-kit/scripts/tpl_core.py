@@ -14,8 +14,13 @@ Only the Python standard library is used. User config is plain JSON parsed
 with json.loads(); there is no hand-written JSONC parser.
 """
 
+import getpass
+import hashlib
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -27,6 +32,8 @@ else:
 
 MARKER = "# >>> kilo-tpl >>>"
 END_MARKER = "# <<< kilo-tpl <<<"
+MCP_TIMEOUT_MS = 300000
+REMOTE_CACHE_FS = ("nfs", "nfs4", "9p")
 EXCLUDE_ENTRIES = [
     "kilo.code-workspace",
     "opencode.json",
@@ -166,6 +173,7 @@ def cbm_entry(project):
         "type": "local",
         "command": [exe],
         "enabled": True,
+        "timeout": MCP_TIMEOUT_MS,
         "environment": {
             "CBM_CACHE_DIR": join(cache, "cbm"),
             "CBM_RUNTIME_DIR": join(cache, "cbm-rt"),
@@ -186,10 +194,11 @@ def rea_entry():
         "type": "local",
         "command": [node_exe(), entry, "mcp"],
         "enabled": False,
-        "timeout": 30000,
+        "timeout": MCP_TIMEOUT_MS,
         "environment": {
             "GHIDRA_INSTALL_DIR": join(KIT_INTERNAL, "opt", "ghidra"),
             "JAVA_HOME": java_home(),
+            "REA_GHIDRA_STARTUP_TIMEOUT_MS": "120000",
         },
     }
 
@@ -248,13 +257,25 @@ def assemble_instructions(builtin, user, project):
     return unique
 
 
-def merge_mcp(base, user):
-    """Merge user mcp entries with three minimal rules.
+def deep_merge(base, override):
+    """Recursively merge dicts; lists and scalars from override replace base."""
+    if isinstance(base, dict) and isinstance(override, dict):
+        result = dict(base)
+        for key, value in override.items():
+            if key in result:
+                result[key] = deep_merge(result[key], value)
+            else:
+                result[key] = value
+        return result
+    return override
 
-    - False or {"enabled": False}: remove the entry from the final config.
-    - True or {"enabled": True}: keep the builtin definition unchanged
-      (ignored when the builtin has no such name).
-    - Any other object: add or replace the whole block.
+
+def merge_mcp(base, user):
+    """Deep-merge user mcp entries with two toggle shortcuts.
+
+    - False: remove the entry from the final config.
+    - True: keep the builtin definition unchanged (ignored when absent).
+    - Any object: deep-merge into the builtin entry (or add it verbatim).
     """
     result = dict(base)
     if not isinstance(user, dict):
@@ -264,15 +285,33 @@ def merge_mcp(base, user):
             result.pop(name, None)
         elif value is True:
             continue
-        elif isinstance(value, dict) and len(value) == 1 and "enabled" in value:
-            if value["enabled"] is False:
-                result.pop(name, None)
-            elif value["enabled"] is True:
-                continue
-            else:
-                result[name] = value
         elif isinstance(value, dict):
+            current = result.get(name)
+            result[name] = (
+                deep_merge(current, value) if isinstance(current, dict) else dict(value)
+            )
+        else:
             result[name] = value
+    return result
+
+
+def validate_mcp(mcp):
+    """Drop incomplete mcp entries so OpenCode cannot crash on user typos."""
+    result = {}
+    for name, entry in mcp.items():
+        reason = None
+        if not isinstance(entry, dict):
+            reason = "entry is not an object"
+        elif "type" not in entry:
+            reason = "missing 'type'"
+        elif entry.get("type") == "local" and not entry.get("command"):
+            reason = "type 'local' requires 'command'"
+        elif entry.get("type") == "remote" and not entry.get("url"):
+            reason = "type 'remote' requires 'url'"
+        if reason:
+            sys.stderr.write("[WARN] skipping mcp.%s: %s\n" % (name, reason))
+        else:
+            result[name] = entry
     return result
 
 
@@ -286,19 +325,103 @@ def build_config(project, user_dir, profile):
                 continue
             if key == "mcp":
                 merged["mcp"] = merge_mcp(merged.get("mcp") or {}, value)
-            elif key == "provider":
-                if isinstance(value, dict) and isinstance(merged.get(key), dict):
-                    block = dict(merged[key])
-                    block.update(value)
-                    merged[key] = block
-                else:
-                    merged[key] = value
             else:
-                merged[key] = value
+                merged[key] = deep_merge(merged.get(key), value)
+    merged["mcp"] = validate_mcp(merged.get("mcp") or {})
     merged["instructions"] = assemble_instructions(
         base["instructions"], user, project
     )
-    return merged
+    return merged, user
+
+
+def _unescape_mount(value):
+    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match.group(1), 8)), value)
+
+
+def _linux_filesystem_type(path):
+    target = os.path.realpath(path)
+    best_len = -1
+    fstype = None
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8", errors="replace") as handle:
+            lines = handle.readlines()
+    except OSError:
+        return None
+    for line in lines:
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        mount_point = _unescape_mount(parts[1])
+        matched = target == mount_point or (
+            mount_point == "/" or target.startswith(mount_point.rstrip("/") + "/")
+        )
+        if matched and len(mount_point) > best_len:
+            best_len = len(mount_point)
+            fstype = parts[2]
+    return fstype
+
+
+def _darwin_filesystem_type(path):
+    target = os.path.realpath(path)
+    try:
+        output = subprocess.run(
+            ["mount"], capture_output=True, text=True, timeout=5
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    best_len = -1
+    fstype = None
+    for line in output.splitlines():
+        match = re.search(r" on (.+) \(([^,)]+)", line)
+        if not match:
+            continue
+        mount_point = match.group(1)
+        if target == mount_point or target.startswith(mount_point.rstrip("/") + "/"):
+            if len(mount_point) > best_len:
+                best_len = len(mount_point)
+                fstype = match.group(2)
+    return fstype
+
+
+def filesystem_type(path):
+    if is_windows():
+        return None
+    if sys.platform == "darwin":
+        return _darwin_filesystem_type(path)
+    return _linux_filesystem_type(path)
+
+
+def prepare_cache_dir(project):
+    """Keep .kilo-cache local, except on NFS/9p where it moves to /tmp."""
+    cache = join(project, ".kilo-cache")
+    if is_windows() or filesystem_type(project) not in REMOTE_CACHE_FS:
+        return cache
+    user = re.sub(r"[^A-Za-z0-9._-]", "_", os.environ.get("USER") or getpass.getuser())
+    user = user or "user"
+    digest = hashlib.sha256(os.path.abspath(project).encode("utf-8")).hexdigest()[:16]
+    base = join("/tmp", user)
+    target = join(base, "kilo-cache-" + digest)
+    os.makedirs(target, exist_ok=True)
+    try:
+        os.chmod(base, 0o700)
+    except OSError:
+        pass
+    if os.path.islink(cache):
+        if os.path.normcase(os.path.realpath(cache)) == os.path.normcase(
+            os.path.realpath(target)
+        ):
+            return cache
+        os.unlink(cache)
+    elif os.path.isdir(cache):
+        shutil.rmtree(cache)
+    elif os.path.lexists(cache):
+        os.remove(cache)
+    try:
+        os.symlink(target, cache, target_is_directory=True)
+    except OSError as exc:
+        sys.stderr.write("[WARN] could not link .kilo-cache to %s: %s\n" % (target, exc))
+        os.makedirs(cache, exist_ok=True)
+    return cache
 
 
 def write_if_changed(path, text):
@@ -459,19 +582,29 @@ def cmd_sync():
         return 0
     profile = active_profile()
     try:
-        config = build_config(project, resolve_user_dir(), profile)
+        config, user = build_config(project, resolve_user_dir(), profile)
     except ConfigError as exc:
         sys.stderr.write("[ERROR] %s\n" % exc)
         return 2
 
-    kilo_text = json.dumps(config, indent=4, sort_keys=True) + "\n"
-    opencode = {"$schema": "https://opencode.ai/config.json"}
-    opencode.update(config)
+    # Kilo Code loads .kilo/rules automatically, so only user and hybrid
+    # instructions go into .kilo/kilo.jsonc. OpenCode still needs them spelled out.
+    kilo_config = dict(config)
+    kilo_instructions = assemble_instructions([], user, project)
+    if kilo_instructions:
+        kilo_config["instructions"] = kilo_instructions
+    else:
+        kilo_config.pop("instructions", None)
+    kilo_config.setdefault("$schema", "https://app.kilo.ai/config.json")
+
+    kilo_text = json.dumps(kilo_config, indent=4, sort_keys=True) + "\n"
+    opencode = dict(config)
+    opencode["$schema"] = "https://opencode.ai/config.json"
     opencode_text = json.dumps(opencode, indent=4, sort_keys=True) + "\n"
 
     changed = []
     try:
-        cache = join(project, ".kilo-cache")
+        cache = prepare_cache_dir(project)
         for name in ("cbm", "cbm-rt", "cfg"):
             os.makedirs(join(cache, name), exist_ok=True)
         if write_if_changed(join(project, ".kilo", "kilo.jsonc"), kilo_text):
@@ -537,8 +670,6 @@ def strip_exclude_block(project):
 
 
 def cmd_clean():
-    import shutil
-
     project = os.path.abspath(os.getcwd())
     if is_inside_kit(project):
         sys.stderr.write("[ERROR] refusing to clean the kilo-kit directory itself.\n")
@@ -547,7 +678,7 @@ def cmd_clean():
         target = join(project, name.rstrip("/"))
         if os.path.isdir(target) and not os.path.islink(target):
             shutil.rmtree(target, ignore_errors=True)
-        elif os.path.exists(target):
+        elif os.path.lexists(target):
             try:
                 os.remove(target)
             except OSError:

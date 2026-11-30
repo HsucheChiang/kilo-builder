@@ -133,10 +133,11 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 
 - Keep `nodejs = "22.*"` unless the new REA release requires a different Node major.
 - Launch with the `"mcp"` subcommand. Without it, `rea.mjs` prints CLI help and exits.
-- Keep `"timeout": 30000` for cold start; the MCP catalog is large.
+- Keep `"timeout": 300000` for cold start; the MCP catalog is large.
+- Keep `REA_GHIDRA_STARTUP_TIMEOUT_MS=120000` in the `rea` environment for the first Ghidra startup.
 - Keep `"enabled": false` by default in `.kilo/kilo.jsonc`.
 - Update `kilo-kit/rules/re-tools.md` whenever the exposed tool names change.
-- REA 6.10.1 has a 5,000 ms internal Java probe. A first cold-start `binary_session` can return `runtime_unavailable`; retry once. Warm runs complete in under a second.
+- REA 6.10.1 has a 5,000 ms internal Java probe. A first cold-start `rea_binary_session` can return `runtime_unavailable`; retry once. Warm runs complete in under a second.
 
 ### cbm
 
@@ -158,8 +159,11 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 - All template generation lives in `kilo-kit/scripts/tpl_core.py`. Do not add generation logic to `kilo-tpl` or `kilo-tpl.ps1`; they are thin forwarders and must behave identically.
 - `sync` computes both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json` from one merged dictionary and writes a file only when its bytes change.
 - User overlays come from `<user_dir>/config.json`, parsed with the standard `json.loads()`. Do not add a hand-written JSONC parser. A syntax error must print the file, line, and column, and abort without writing.
-- `mcp` and `provider` merge by first-level key; a same-name entry replaces the builtin block wholesale. Never deep-merge `command`/`args` arrays.
-- `instructions` order is fixed: builtin rules, then `config.json` rules (relative paths resolved against the kit root), then the project `.kilo-hybrid.md` when present. Deduplicate while preserving order.
+- `mcp` and `provider` deep-merge nested objects; lists and scalars replace the builtin value. Never concatenate `command`/`args` arrays.
+- After merging, drop any `mcp` entry that is missing `type`, a `local` entry without `command`, or a `remote` entry without `url`; print a warning instead of writing a broken config.
+- `.kilo/kilo.jsonc` defaults to `"$schema": "https://app.kilo.ai/config.json"` (user config may override it); `.kilo-cache/opencode.json` always keeps `"https://opencode.ai/config.json"`.
+- `instructions` for OpenCode are ordered builtin rules, then `config.json` rules (relative paths resolved against the kit root), then the project `.kilo-hybrid.md`. `.kilo/kilo.jsonc` contains only the user/hybrid entries and omits the field when empty, because Kilo Code loads `.kilo/rules` automatically.
+- `prepare_cache_dir` keeps `.kilo-cache` inside the project on ext4/APFS, but on `nfs`/`nfs4`/`9p` links it to `/tmp/$USER/kilo-cache-<hash>` and recreates the target on every sync.
 - Launch environment (personal space, XDG isolation, `.env`, pre-launch sync) lives in `scripts/launch_env.sh` and `scripts/launch-env.ps1`. Keep both behaviorally identical; `user/.env` must never override an inherited host variable.
 - When testing personal-space overrides, point `KILO_USER_DIR` at a temporary directory and delete it afterwards; never commit a `user/` folder.
 - Do not generate legacy config trees or a project-root `opencode.json`.
@@ -194,7 +198,7 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 3. Install native and cross-platform trees with `npm install --prefix ... --os=<os> --cpu=<cpu>`. Native packages should be built on the target OS when possible.
 4. Declare Python packages in `[pypi-dependencies]` or `[feature.re.pypi-dependencies]` so `pixi-pack` bundles wheels. Prefer wheels over source distributions.
 5. Register the server in `base_config` in `kilo-kit/scripts/tpl_core.py`. Both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json` are generated from that single definition.
-6. Default new servers to `"enabled": false` unless they are lightweight and required for every task. Use `"timeout": 30000` for heavy cold starts.
+6. Default new servers to `"enabled": false` unless they are lightweight and required for every task. Use `"timeout": 300000` for heavy cold starts.
 7. For STDIO servers, start the exact command manually and verify that it stays alive and speaks JSON-RPC on stdin/stdout.
 8. Update `kilo-kit/rules/re-tools.md` or a new rule file with stable tool names.
 
@@ -240,7 +244,7 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 - Run `init`/`full`, then `kilo-tpl sync`.
 - Confirm `.kilo/kilo.jsonc`, `.kilo-cache/opencode.json`, and `.kilo/rules/isolated-env.md` exist.
 - Confirm `cbm` indexes under `.kilo-cache/cbm` and `.kilo-cache/cbm-rt` with no host-cache changes.
-- Enable `rea`, call `binary_session`, `open_binary`, `binary_overview`, `analyze_function`, `xrefs`, and `close_binary`, then disable it.
+- Enable `rea`, call `rea_binary_session`, `rea_open_binary`, `rea_binary_overview`, `rea_analyze_function`, `rea_xrefs`, and `rea_close_binary`, then disable it.
 - Run `oc mcp list` / `oc.ps1 mcp list`.
 - Run `clean` and remove the temporary directory.
 
@@ -249,11 +253,21 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 - Point `KILO_USER_DIR` at a temporary directory.
 - Launch `kilo run` in an empty project and confirm `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json` appear without an explicit `apply`, and that XDG variables point under `<user_dir>/data/`.
 - Put `FOO=from-file` in `<user_dir>/.env`, run with `FOO` already set in the host environment, and confirm the host value survives; repeat with `FOO` unset and confirm it is exported. Confirm quoted values are unquoted and comments are ignored.
-- Put `_comment`, `model`, a same-name `mcp` entry with a different `command`, and an `instructions` entry into `<user_dir>/config.json`; confirm `_comment` disappears, `model` wins, the MCP block is replaced wholesale, and the custom rule is appended before `.kilo-hybrid.md`.
+- Put `_comment`, `model`, `{"mcp": {"rea": {"enabled": true}}}`, and an `instructions` entry into `<user_dir>/config.json`; confirm `_comment` disappears, `model` wins, `rea` keeps its builtin `type`/`command`/`timeout`/environment while `enabled` becomes `true`, and the custom rule is appended before `.kilo-hybrid.md` in OpenCode.
+- Add a misspelled MCP entry such as `{"mcp": {"reaa": {"enabled": true}}}`; confirm sync warns and omits it. Confirm `.kilo/kilo.jsonc` has no builtin rule paths and omits `instructions` when there are no user/hybrid entries.
 - Introduce a JSON syntax error and confirm sync prints the file, line, and column and writes nothing.
 - Run `kilo-tpl hybrid`, confirm `.kilo-hybrid.md` is created once and never overwritten, and that both generated configs list it last in `instructions`.
 - Run `kilo-tpl clean`, confirm generated files and the legacy `.kilo-hybrid.env` are removed while `.kilo-hybrid.md` and the user directory remain.
 - Delete the temporary project and temporary user directory.
+
+### v1.1.1 cross-filesystem smoke test
+
+- On WSL2, run sync in a project under `/mnt/c`; confirm `.kilo-cache` is a symlink to `/tmp/$USER/kilo-cache-<hash>` and `/tmp/$USER` has mode `700`.
+- Delete the `/tmp` target and sync again; confirm the target is recreated without error. Replace the symlink with a real `.kilo-cache/` directory and sync; confirm it becomes a symlink again.
+- Repeat in a native ext4/APFS project; `.kilo-cache` must stay a real directory.
+- Run `kilo-tpl` and `oc` from a kit extracted under `/mnt/c`; both must exit with the clear native-filesystem error.
+- Confirm a kit on a native ext4/xfs path (including a real `/mnt/data` mount) passes; the check must use the detected filesystem type, not a `/mnt/*` string match.
+- Unit-test the macOS branch with sample `mount` output: APFS/local passes, `nfs`/`smbfs` blocks, and GNU `stat -c` is never called on Darwin.
 
 ### Documentation and release data
 

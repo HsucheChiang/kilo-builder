@@ -5,7 +5,7 @@
 ## Core features
 
 - **100% offline-first**: all runtimes, compilers, document tools, and MCP servers ship inside the kit. No network access is required at run time.
-- **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory; personal data stays inside the kit's `user/` folder.
+- **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory (on NFS/9p it is linked to `/tmp/$USER`); personal data stays inside the kit's `user/` folder.
 - **Single personal space**: API keys, custom providers, private MCP servers, and native login caches all live in `kilo-kit/user/` and survive kit upgrades.
 - **Integrated code graph and reverse engineering**: `cbm` (`codebase-memory-mcp`) indexes the project, while `rea` adds Ghidra decompilation, cross-references, and binary analysis through MCP.
 - **Native Windows, Linux, and macOS support**: one build pipeline produces native `win-64`, `linux-64`, and `osx-arm64` release archives with POSIX-safe permissions.
@@ -18,7 +18,7 @@ Every release is three minimal blocks:
 - **Single mutable personal space** (`kilo-kit/user/`, or the directory named by `KILO_USER_DIR`): holds `.env` (any `KEY=VALUE` API keys), `config.json` (custom providers, models, MCP servers), and `data/` (native Kilo/OpenCode login and state caches). Everything personal is confined here.
 - **Optional per-project collaboration** (`.kilo-hybrid.md` in a project root): plain Markdown notes about remote build hosts and development boards. No JSON schema, safe to commit.
 
-Project output stays in the project: `.kilo/` (agent config and rules) and `.kilo-cache/` (indexes, runtime locks, remote artifacts). Delete the kit folder and no host trace remains.
+Project output stays in the project: `.kilo/` (agent config and rules) and `.kilo-cache/` (indexes, runtime locks, remote artifacts). When the project lives on NFS or 9p, `.kilo-cache` is a symlink to `/tmp/$USER/kilo-cache-<hash>`. Delete the kit folder and no host trace remains.
 
 The whole template logic is one standard-library Python 3 script, `_internal/scripts/tpl_core.py`. `kilo-tpl` and `kilo-tpl.ps1` are thin forwarders to it, so Windows and Linux/macOS can never drift apart.
 
@@ -63,6 +63,10 @@ cd /path/to/project
 "$KIT/kilo" vscode
 ```
 
+### WSL2 / NFS cross-filesystem note
+
+Extract `kilo-kit` into the WSL2/Linux native filesystem (for example `~/dev`), not under `/mnt/c` (9p), and use native `unzip`. The entry-point precheck detects the actual filesystem type and blocks only `9p`/NFS/SMB paths with a clear error, so native ext4/xfs mounts such as `/mnt/data` are allowed. Projects may live on `/mnt/c` or NFS: `kilo-tpl sync` detects `nfs`/`nfs4`/`9p` and links `.kilo-cache` to `/tmp/$USER/kilo-cache-<hash>` automatically (recreated on every sync), while native ext4/APFS projects keep `.kilo-cache` in place.
+
 No configuration is required to start. Every launch of `kilo`, `kilo.cmd`, or the raw CLI (`_internal/oc` on Linux/macOS, `oc.ps1` on Windows) first resolves the personal space, isolates native login/state under `user/data/`, imports `user/.env` when it exists, and runs an idempotent template sync before the main program starts. Interactive login is stored once and reused in every project.
 
 `doctor` reports the active profile, user dir, environment readiness, bundled `clang`, and MCP paths. `full` extracts the full profile. `run` and `vscode` sync automatically; `_internal/kilo-tpl sync` (Windows: `_internal\kilo-tpl.ps1 sync`) runs a sync without launching anything, and `apply` remains an alias.
@@ -101,9 +105,10 @@ Copy-Item templates\user-config.example.json user\config.json
     "model": "my-gateway/my-model"
   }
   ```
-- **Private MCP servers work too.** Add them under `mcp`; entries merge by first-level key, and a same-name entry replaces the builtin block as a whole.
-- **Toggle builtin MCP servers in one line.** Set a name to `false` (or `{"enabled": false}`) to drop it, for example `"mcp": { "rea": false }` to skip the heavy Ghidra server on a light machine. Set it to `true` (or `{"enabled": true}`) to keep the builtin definition, or delete the line to restore the default.
-- Keys starting with `_` (such as `_comment`) are ignored. Top-level fields like `model` and `permission` override the builtin defaults, and custom `instructions` are appended after the builtin rules.
+- **Private MCP servers work too.** `mcp` objects use Deep Merge: declare only the fields you change, and arrays such as `command` are replaced rather than concatenated. For example `{"mcp": {"rea": {"enabled": true}}}` enables `rea` while keeping the builtin `type`, `command`, `timeout`, and environment.
+- **Toggle builtin MCP servers in one line.** Set a name to boolean `false` to remove it, or `true` to keep the builtin definition. Use `{"enabled": false}` to keep the entry present but disabled, for example `"mcp": { "rea": false }` on a light machine. Delete the line to restore the default.
+- **Incomplete MCP entries are skipped.** A block without `type`, a `local` block without `command`, or a `remote` block without `url` prints a warning and is not written, so a typo such as `mcp.reaa` cannot crash OpenCode.
+- Keys starting with `_` (such as `_comment`) are ignored. Top-level fields like `model` and `permission` override the builtin defaults. Custom `instructions` are preserved: OpenCode appends them after the builtin rules, while `.kilo/kilo.jsonc` relies on Kilo Code's automatic `.kilo/rules` loading.
 
 Changes take effect the next time you run `kilo`/`oc`; there is no manual `apply` step. `KILO_USER_DIR` can point the whole personal space at an external folder, for example a synced drive shared by several machines.
 
@@ -125,7 +130,7 @@ Changes take effect the next time you run `kilo`/`oc`; there is no manual `apply
 - Copy remote artifacts into `.kilo-cache/remote/` before local `rea`/`llvm-*` analysis (`scp` or `adb pull`).
 ```
 
-The file is mounted into the `instructions` array of both `.kilo/kilo.jsonc` and `.kilo-cache/opencode.json`, after the builtin rules and any custom rules from `user/config.json`. Edit it in plain Markdown: describe each host, how to reach it, and which commands run where. Agents then split work naturally: local `clang`/`cppcheck`/`rea` on pulled artifacts, remote SSH/ADB for builds, flashing, and logs. The shipped `re-tools.md` rule enforces pulling remote `.ko`/`.so`/firmware into `.kilo-cache/remote/` before local analysis.
+The file is listed in `instructions` for both configs: OpenCode puts it after the builtin rules and any custom rules from `user/config.json`, while `.kilo/kilo.jsonc` lists only user/hybrid entries because Kilo Code loads `.kilo/rules` automatically. Edit it in plain Markdown: describe each host, how to reach it, and which commands run where. Agents then split work naturally: local `clang`/`cppcheck`/`rea` on pulled artifacts, remote SSH/ADB for builds, flashing, and logs. The shipped `re-tools.md` rule enforces pulling remote `.ko`/`.so`/firmware into `.kilo-cache/remote/` before local analysis.
 
 ## Upgrading across versions
 
@@ -142,10 +147,11 @@ API keys, custom `config.json`, private MCP servers, and native login state in `
 Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open **Agent Behaviour -> MCP Servers**.
 
 - `cbm` is enabled by default. It stores its index under `.kilo-cache/cbm` and its runtime locks under `.kilo-cache/cbm-rt`.
-- `rea` is disabled by default to preserve the model context window. Enable it only for deep Ghidra/JDK 25 reverse engineering, then set `"enabled": false` again.
-- On Windows, local `rea` Ghidra supports native PE and DOS MZ binaries. To decompile Linux/Android ELF (`.so`/`.o`) binaries, run `rea` on Linux or describe the remote host in `.kilo-hybrid.md`.
-- Cold-start note: the first `binary_session` call can report `runtime_unavailable` while the 5 s Java probe warms up; retry once.
-  Warm runs finish in under a second, and the 30000 ms MCP timeout covers the client handshake rather than the Java probe.
+- `rea` is disabled by default (`"enabled": false`) to preserve the model context window. Enable it only for deep Ghidra/JDK 25 work from `oc` `/mcp` or with `{"mcp": {"rea": {"enabled": true}}}` in `user/config.json`, then disable it again.
+- Start ELF triage with `llvm-readelf`, `llvm-nm`, and `llvm-objdump`; escalate to `rea` only for C pseudocode, structure offsets, `vtable` resolution, or stripped-function recovery, and only on Linux/WSL2/macOS.
+- Fatal `rea` errors (`"retryable": false`, `target_format_unsupported`, `capability_unavailable`, `provider_unavailable`, timeout) are never retried; fall back to `llvm-tools` or report the environment limit. Only parameter/state mistakes may be fixed and retried once.
+- On Windows, local `rea` Ghidra supports native PE and DOS MZ binaries. To decompile Linux/Android ELF (`.so`/`.o`) binaries, run `rea` on Linux or describe the remote host in `.kilo-hybrid.md`; on native Windows use `llvm-tools` instead.
+- Cold-start note: the first `rea_binary_session` call can report `runtime_unavailable` while the 5 s Java probe warms up. The template sets `REA_GHIDRA_STARTUP_TIMEOUT_MS=120000` and a 300000 ms MCP timeout; warm runs finish in under a second.
 - The upstream OpenCode CLI reads `.kilo-cache/opencode.json`; do not create a project-root `opencode.json`.
 
 ## Profiles
@@ -169,9 +175,9 @@ Sizes are from the verified local build. Minor differences are expected between 
 | `kilo-kit/packs/kilo-full-win-64.ps1` | 1,444,892,396 | 1377.96 MiB (1.35 GiB) |
 | `kilo-kit/packs/kilo-full-linux-64.sh` | 807,972,485 | 770.54 MiB |
 | `kilo-kit/packs/kilo-full-osx-arm64.sh` | 669,060,833 | 638.07 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,253,575,785 | 2.10 GiB |
-| `dist/kilo-kit-linux-64.zip` | 1,632,460,278 | 1.52 GiB |
-| `dist/kilo-kit-osx-arm64.zip` | 1,520,956,253 | 1.42 GiB |
+| `dist/kilo-kit-win-64.zip` | 2,253,595,529 | 2.10 GiB (2,149.20 MiB) |
+| `dist/kilo-kit-linux-64.zip` | 1,632,479,998 | 1.52 GiB |
+| `dist/kilo-kit-osx-arm64.zip` | 1,520,975,973 | 1.42 GiB |
 | `dist/kilo-kit-vendor-assets.zip` | 1,221,164,903 | 1.14 GiB |
 
 ## Managing project files
@@ -244,6 +250,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository layout, upgrade checkp
   - Plain-Markdown hybrid notes in `.kilo-hybrid.md`, mounted into both generated configs.
   - Compilation-database fallback and remote-binary pull rules in the shipped rule set.
   - User templates, `user/` excluded from Git and from all release archives.
+- **v1.1.1** (complete):
+  - Deep Merge for `user/config.json` MCP overrides; incomplete MCP entries warn and are skipped.
+  - `.kilo/kilo.jsonc` no longer duplicates auto-loaded rule paths; OpenCode keeps them.
+  - 300000 ms MCP timeouts and `REA_GHIDRA_STARTUP_TIMEOUT_MS=120000`; `rea` stays disabled by default.
+  - NFS/9p projects link `.kilo-cache` to `/tmp/$USER`; Unix entry points reject 9p/NFS/SMB kits (not arbitrary `/mnt/*` paths) with a clear message.
+  - `re-tools.md` uses `rea_*` tool names with a tiered llvm/rea workflow and conditional retry circuit breaker.
 - **Next**: evaluate per-project remote artifact caching and additional rule packs.
 
 ## License

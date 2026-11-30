@@ -5,6 +5,23 @@ KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLAT="$( [ "$(uname -s)" = "Darwin" ] && echo "osx-arm64" || echo "linux-64" )"
 PROFILE="$( [ -f "$KIT_DIR/.active-profile" ] && cat "$KIT_DIR/.active-profile" || echo "core" )"
 
+if [ "$PROFILE" = "full" ]; then RUNTIME_BIN="$KIT_DIR/env/bin/node"; else RUNTIME_BIN="$KIT_DIR/env/bin/python3"; fi
+KIT_REAL="$(cd "$KIT_DIR" && pwd -P)"
+if [ "$(uname -s)" = "Darwin" ]; then
+    KIT_FS="$(mount | awk -v p="$KIT_REAL" '
+        { i = index($0, " on "); if (!i) next; rest = substr($0, i + 4); j = index(rest, " ("); if (!j) next
+          mp = substr(rest, 1, j - 1); fs = substr(rest, j + 2); sub(/[,)].*/, "", fs)
+          if ((p == mp || mp == "/" || index(p, mp "/") == 1) && length(mp) >= best) { best = length(mp); found = fs } }
+        END { print found }')"
+else
+    KIT_FS="$(stat -f -c %T "$KIT_REAL" 2>/dev/null || true)"
+fi
+case "$KIT_FS" in 9p|nfs|nfs4|v9fs|smbfs) KIT_ON_REMOTE=1 ;; *) KIT_ON_REMOTE=0 ;; esac
+if [ "$KIT_ON_REMOTE" = "1" ] || [ ! -x "$RUNTIME_BIN" ]; then
+    echo "[ERROR] kilo-kit runtime check failed: '$RUNTIME_BIN' missing/not executable or kilo-kit is on a 9p/NFS/SMB filesystem. Extract kilo-kit-linux-64.zip with native unzip under ~/dev (WSL2/Linux), not from Windows into /mnt/c or a network share." >&2
+    exit 1
+fi
+
 # Resolve the personal space, isolate native auth/state, import user/.env,
 # and run an idempotent template sync before the CLI starts.
 KILO_INTERNAL="$KIT_DIR"
