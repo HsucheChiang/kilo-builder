@@ -29,6 +29,7 @@ kilo-builder/
 |   |-- licenses/                 Third-party notices and pixi.lock snapshot
 |   |-- opt/
 |   |   |-- ghidra/               Ghidra distribution for the full profile
+|   |   |-- jadx/                 jadx 1.5.7 without JRE, plus LICENSE and NOTICE
 |   |   `-- rea-<platform>/       Node install tree for rea-agents
 |   |-- packs/                    Six self-extracting pixi-pack archives
 |   |-- rules/
@@ -69,7 +70,7 @@ kilo-builder/
 The `kilo-kit/bin` and `kilo-kit/opt` source trees are distributed as `kilo-kit-vendor-assets.zip` on the GitHub Releases page and are intentionally excluded from Git. Extract the archive to the repository root before building and verify:
 
 ```text
-SHA256: 968322640893bdafa61faca9a8b44622ee03cd86821253e78c7288bc91b143d9
+SHA256: CFD714B9C9EC421B060DD470733E83C9772D356CF1E59313564DB3788C9EB3FB
 ```
 
 The build scripts stop with a clear error if either directory is missing.
@@ -79,7 +80,7 @@ Both build scripts copy the same logical payload:
 - Top-level launchers: `Start-Kilo.vbs` + `kilo.cmd` on Windows, `Start-Kilo.command` + `kilo` on macOS, `kilo` on Linux.
 - `_internal/` scripts (including `scripts/`), `licenses/`, `rules/`, `bin/<platform>/`, and the matching platform packs.
 - `templates/` at the zip root, so users can copy `templates/user.env.example` and `templates/user-config.example.json` into `user/`.
-- `opt/ghidra` and `opt/rea` (created from `opt/rea-<platform>` with `.bin` directories stripped).
+- `opt/ghidra`, `opt/jadx`, and `opt/rea` (created from `opt/rea-<platform>` with `.bin` directories stripped).
 - `remote-bin/codebase-memory-mcp` for non-Linux bundles.
 
 Both scripts must **never** stage or package the personal space `kilo-kit/user/`:
@@ -93,7 +94,7 @@ Any change to which files are staged must be applied to both build scripts.
 Both scripts preserve POSIX mode metadata:
 
 - `build.ps1` uses Python `zipfile` with `create_system = 3` and `external_attr`, and requires Python 3 on the build host.
-- `build.sh` uses `zip -rq` and chmods staged Unix launchers, `bin/<platform>/*`, `remote-bin/*`, and Ghidra support launchers before zipping.
+- `build.sh` uses `zip -rq` and chmods staged Unix launchers, `bin/<platform>/*`, `remote-bin/*`, `opt/jadx/bin/jadx*`, and Ghidra support launchers before zipping.
 - Both use forward-slash entry names only.
 
 ## 3. Upgrading packages and runtimes
@@ -116,6 +117,14 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 - `kilo doctor` reports the bundled path when the active profile is `full`.
 - Use it for `-fsyntax-only`, `-E`, and native or cross-target `-c`/`-S` output. Inspect `.o`/`.s` files with `llvm-objdump` and Ghidra for ABI and structure-offset validation.
 - On Windows without a host MSVC/SDK, linking a full `.exe` is optional; `-c` is sufficient for isolated checks.
+
+### jadx
+
+- `kilo-kit/opt/jadx/` holds the unmodified jadx 1.5.7 no-JRE distribution from `jadx-1.5.7.zip`.
+- Keep `opt/jadx/LICENSE` and `opt/jadx/NOTICE` byte-identical to upstream; `licenses/jadx-LICENSE.txt` and `licenses/jadx-NOTICE.txt` are the centralized copies.
+- `build.ps1` and `build.sh` copy `opt/jadx` into `_internal/opt/jadx`; both set `+x` on `bin/jadx` and `bin/jadx-gui`.
+- `launch_env.sh`, `launch-env.ps1`, `oc`, and `oc.ps1` prepend `opt/jadx/bin` to `PATH` and default `JADX_OPTS=-Xmx4g`.
+- jadx shares the `full` profile JDK; do not bundle a JRE.
 
 ### markitdown
 
@@ -177,12 +186,16 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 1. Add the dependency to the correct `pixi.toml` table:
    - Core, all platforms: `[dependencies]`
    - Core, Linux only: `[target.linux-64.dependencies]`
+   - Core, POSIX only: `[target.linux-64.dependencies]` and `[target.osx-arm64.dependencies]`
+   - Core, Windows only: `[target.win-64.dependencies]`
    - Full, all platforms: `[feature.re.dependencies]`
    - Full, platform-specific: `[feature.re.target.<platform>.dependencies]`
 2. Run `pixi lock` or `pixi update <package>`.
 3. Update the isolated PATH guidance in `kilo-kit/scripts/tpl_core.py` (the `workspace_doc` and `isolated_env_md` helpers) if the binary does not land in the existing `env` paths.
 4. Add a `doctor` check for full-profile-only tools, similar to the bundled `clang` check.
 5. Update the relevant rule file if agents should prefer the new tool.
+
+`jq` is not published for `win-64` on conda-forge, so Windows uses the jq-compatible `gojq` package while Linux/macOS use `jq`. `android-tools`/`adb` is not published on conda-forge for any of the three platforms; do not substitute the proprietary Google platform-tools binary. Add an Apache-2.0 `android-tools` dependency only after it resolves for `linux-64`, `osx-arm64`, and `win-64`.
 
 ### Standalone prebuilt binaries
 
@@ -236,7 +249,8 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 - Confirm every zip entry uses `/`, never `\`.
 - Confirm **no** entry starts with `kilo-kit/user/` or `kilo-kit/_internal/user/`, and that no API key or login cache leaks into any archive.
 - Confirm every archive contains `templates/user.env.example`, `templates/user-config.example.json`, and `_internal/scripts/tpl_core.py`.
-- For Linux and macOS zips, confirm `kilo`, `Start-Kilo.command`, `init.sh`, `kilo-tpl`, `oc`, `bin/<platform>/*`, `remote-bin/*`, and `opt/ghidra/support/analyzeHeadless` have POSIX `+x`.
+- Confirm every archive contains `_internal/opt/jadx/bin/jadx`, `_internal/opt/jadx/LICENSE`, and `_internal/opt/jadx/NOTICE`.
+- For Linux and macOS zips, confirm `kilo`, `Start-Kilo.command`, `init.sh`, `kilo-tpl`, `oc`, `bin/<platform>/*`, `remote-bin/*`, `opt/jadx/bin/jadx*`, and `opt/ghidra/support/analyzeHeadless` have POSIX `+x`.
 - Confirm all Unix scripts are LF-only and BOM-free.
 - Compare entry sets between `build.ps1` and `build.sh` output; they must match.
 
@@ -289,4 +303,5 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 7. Refresh the artifact sizes in `README.md`.
 8. Confirm no release archive contains `kilo-kit/user/` or login state, and that `kilo-kit-vendor-assets.zip` was built without `kilo-kit/user/`.
 9. Confirm every release archive contains `_internal/opt/ghidra/Ghidra/Features/Decompiler/os/mac_arm_64/decompile` with size 3,324,216 and SHA-256 `01c029e6d546cae7fca04ea19977562cf0bf96a12889b9ede4f295dcd3cd5158`.
-9. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).
+10. Confirm every release archive contains `_internal/opt/jadx/bin/jadx`, `_internal/opt/jadx/LICENSE`, and `_internal/opt/jadx/NOTICE`, and that `kilo-kit-vendor-assets.zip` contains the same jadx tree with its license files.
+11. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).

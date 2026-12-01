@@ -1,0 +1,4 @@
+# Vendor trees are redistributed binaries, not project source.
+# cbm (codebase-memory-mcp) also honors .gitignore; this keeps opt/ explicit.
+opt/
+kilo-kit/opt/

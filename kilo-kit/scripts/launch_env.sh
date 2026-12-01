@@ -19,6 +19,19 @@ fi
 KILO_USER_DIR="${KILO_USER_DIR:-$KILO_KIT_BASE/user}"
 export KILO_USER_DIR
 
+# jadx ships under opt/jadx; expose its launchers and cap the JVM heap.
+if [ -d "$KILO_INTERNAL/opt/jadx/bin" ]; then
+    case ":$PATH:" in
+        *":$KILO_INTERNAL/opt/jadx/bin:"*) ;;
+        *) PATH="$KILO_INTERNAL/opt/jadx/bin:$PATH" ;;
+    esac
+    export PATH
+fi
+if [ -z "${JADX_OPTS:-}" ]; then
+    JADX_OPTS="-Xmx4g"
+    export JADX_OPTS
+fi
+
 KILO_DATA_DIR="$KILO_USER_DIR/data"
 export XDG_DATA_HOME="$KILO_DATA_DIR"
 export XDG_CONFIG_HOME="$KILO_DATA_DIR/config"

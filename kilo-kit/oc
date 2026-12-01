@@ -28,7 +28,8 @@ KILO_INTERNAL="$KIT_DIR"
 # shellcheck disable=SC1091
 . "$KIT_DIR/scripts/launch_env.sh"
 
-export PATH="$KIT_DIR/bin/$PLAT:$KIT_DIR/env/bin:$PATH"
+export PATH="$KIT_DIR/bin/$PLAT:$KIT_DIR/opt/jadx/bin:$KIT_DIR/env/bin:$PATH"
+[ -n "${JADX_OPTS:-}" ] || export JADX_OPTS="-Xmx4g"
 
 # Point upstream opencode CLI to the project-specific cached config instead of a root opencode.json.
 PROJECT_OPENCODE_CONFIG="$PWD/.kilo-cache/opencode.json"

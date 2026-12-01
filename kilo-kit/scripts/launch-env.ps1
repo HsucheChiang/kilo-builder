@@ -16,6 +16,13 @@ if ([string]::IsNullOrWhiteSpace($env:KILO_USER_DIR)) {
 }
 $KiloDataDir = Join-Path $env:KILO_USER_DIR "data"
 
+if (Test-Path -LiteralPath (Join-Path $KiloInternal "opt\jadx\bin")) {
+    $env:PATH = "$KiloInternal\opt\jadx\bin;$env:PATH"
+}
+if ([string]::IsNullOrWhiteSpace($env:JADX_OPTS)) {
+    $env:JADX_OPTS = "-Xmx4g"
+}
+
 $env:XDG_DATA_HOME   = $KiloDataDir
 $env:XDG_CONFIG_HOME = Join-Path $KiloDataDir "config"
 $env:XDG_CACHE_HOME  = Join-Path $KiloDataDir "cache"

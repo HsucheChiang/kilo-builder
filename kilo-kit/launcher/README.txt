@@ -44,7 +44,7 @@ Commands
 --------
   doctor  Show the active profile, user dir, environment readiness, bundled
           clang, and MCP paths.
-  full    Extract the full profile (adds clang, LLVM, Node, JDK 25, Ghidra, REA).
+  full    Extract the full profile (adds clang, LLVM, Node, JDK 25, Ghidra, jadx, REA).
   core    Switch to the core profile (smaller environment without RE tools).
   run     Sync the template and launch the upstream OpenCode CLI.
   vscode  Sync the template and open kilo.code-workspace in VS Code.
@@ -80,6 +80,12 @@ Bundled clang
   The full profile includes clang 23.1.6 for -fsyntax-only, -E, and native or cross-target
   -c/-S output. Inspect .o/.s files with llvm-objdump and Ghidra. On Windows, linking a full
   .exe is optional; -c is sufficient for isolated ABI and structure-offset checks.
+
+jadx
+----
+  The full profile bundles jadx 1.5.7 (no JRE) under _internal/opt/jadx. Run "jadx" or
+  "jadx.bat" for APK/DEX decompilation; JADX_OPTS defaults to -Xmx4g. jadx uses the full
+  profile JDK 25. No proprietary Google platform-tools/adb binary is bundled.
 
 Ghidra
 ------

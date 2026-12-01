@@ -61,6 +61,8 @@ def is_executable(rel):
         return True
     if rel == "_internal/opt/ghidra/support/analyzeHeadless":
         return True
+    if rel in ("_internal/opt/jadx/bin/jadx", "_internal/opt/jadx/bin/jadx-gui"):
+        return True
     if "/support/" in rel and os.path.splitext(rel)[1] == "":
         return True
     if rel.endswith(".sh") or rel.endswith("/ghidraRun"):
@@ -123,6 +125,7 @@ foreach ($plat in @(
     New-Item -ItemType Directory -Force -Path "$intStage\bin\$p", "$intStage\packs", "$intStage\opt" | Out-Null
 
     Copy-Item -Force "$LauncherDir\README.txt" "$rootStage\"
+    Copy-Item -Force "$BaseDir\kilo-kit\.cbmignore" "$rootStage\"
     if ($p -eq "win-64") {
         Copy-Item -Force "$LauncherDir\Start-Kilo.vbs", "$LauncherDir\kilo.cmd" "$rootStage\"
         Copy-Item -Force "$LauncherDir\gui-launcher.ps1", "$LauncherDir\kilo-cli.ps1" "$intStage\"
@@ -148,6 +151,7 @@ foreach ($plat in @(
     }
 
     if (Test-Path "$BaseDir\kilo-kit\opt\ghidra") { Copy-Item -Recurse -Force "$BaseDir\kilo-kit\opt\ghidra" "$intStage\opt\ghidra" }
+    if (Test-Path "$BaseDir\kilo-kit\opt\jadx") { Copy-Item -Recurse -Force "$BaseDir\kilo-kit\opt\jadx" "$intStage\opt\jadx" }
     if (Test-Path "$BaseDir\kilo-kit\opt\rea-$p") {
         Copy-Item -Recurse -Force "$BaseDir\kilo-kit\opt\rea-$p" "$intStage\opt\rea"
         Get-ChildItem "$intStage\opt\rea" -Recurse -Force -Filter ".bin" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue

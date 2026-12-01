@@ -7,6 +7,7 @@ platforms = ["linux-64", "osx-arm64", "win-64"]
 [dependencies]
 ripgrep = "*"
 fd-find = "*"
+ast-grep = "*"
 cppcheck = "*"
 poppler = "*"          # Provides pdfinfo / pdftotext
 pandoc = "*"
@@ -25,8 +26,17 @@ markitdown = { version = "*", extras = ["docx", "pdf", "pptx", "xlsx"] }   # Con
 [target.linux-64.dependencies]
 tmux = "*"
 ccache = "*"
+jq = "*"
 # Uncomment for clangd diagnostics on smaller projects; keep commented on massive repos to prevent OOM
 # clang-tools = "*"
+
+[target.osx-arm64.dependencies]
+jq = "*"
+
+# conda-forge does not publish jq for win-64; gojq is its jq-compatible
+# implementation. The kit exposes `jq` on POSIX and `gojq` on Windows.
+[target.win-64.dependencies]
+gojq = "*"
 
 # Optional: Reverse engineering module
 [feature.re.dependencies]
@@ -34,17 +44,22 @@ nodejs = "22.*"        # Required for running REA MCP
 openjdk = ">=25,<26"   # Required for running Ghidra Headless (rea-agents@6.10.1 needs JDK 25+)
 llvm-tools = ">=23.1.6,<24"
 clang = ">=23.1.6,<24" # Bundled compiler driver for syntax checks and cross-target object/assembly generation
+pyelftools = "*"       # ELF parsing (Unlicense)
+capstone = "*"         # Disassembly engine and Python bindings (BSD-3-Clause)
+# android-tools/adb: not published on conda-forge (any platform) at lock time, so
+# no proprietary Google platform-tools binary is bundled. Add it here once an
+# Apache-2.0 `android-tools` package is available for linux-64, osx-arm64, and win-64.
 
 [feature.re.pypi-dependencies]
-pyelftools = "*"
 lief = "*"
-capstone = "*"
 
 [feature.re.target.linux-64.dependencies]
 binwalk = ">=3.1.0,<4"
+dtc = "*"              # Device tree compiler for POSIX hosts
 
 [feature.re.target.osx-arm64.dependencies]
 binwalk = ">=3.1.0,<4"
+dtc = "*"              # Device tree compiler for POSIX hosts
 
 [environments]
 core = { solve-group = "default" }

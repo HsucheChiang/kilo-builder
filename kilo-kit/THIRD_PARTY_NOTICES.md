@@ -8,11 +8,20 @@ This distribution (`kilo-kit`) redistributes unmodified upstream open-source bin
 - **Kilo Code CLI (`Kilo-Org/kilocode`, fork of OpenCode, v1.19.6)** - MIT License. Copyright (c) 2026 Kilo Code; Copyright (c) 2025 opencode. See `licenses/LICENSE-KILOCODE-CLI.txt`.
 - **codebase-memory-mcp** - MIT License. Copyright (c) the codebase-memory-mcp authors and contributors. See `licenses/codebase-memory-mcp-LICENSE.txt` and `licenses/codebase-memory-mcp-THIRD_PARTY_NOTICES.md`.
 - **Ghidra** - Apache License 2.0. Copyright (c) National Security Agency (NSA) and contributors. See `licenses/ghidra-LICENSE.txt` and `opt/ghidra/licenses/`. All upstream copyright and NOTICE files under `opt/ghidra/` are preserved unmodified.
+- **jadx 1.5.7** - Apache License 2.0. Copyright (c) the jadx authors and contributors. No JRE is bundled; jadx runs on the JDK from the `full` profile. See `licenses/jadx-LICENSE.txt`, `licenses/jadx-NOTICE.txt`, and the unmodified `opt/jadx/LICENSE` and `opt/jadx/NOTICE` files.
 - **REA (`rea-agents`)** - MIT License. Copyright (c) the REA project authors and contributors. See `licenses/rea-LICENSE.txt` and `licenses/rea-THIRD_PARTY_NOTICES.md`.
 
 ## Runtime and reverse-engineering toolchain
 
 - **OpenJDK 25** (`openjdk` 25.0.5.1) - GPL-2.0-or-later WITH Classpath-exception-2.0. Copyright (c) Oracle and/or its affiliates, and OpenJDK contributors.
+- **ripgrep** 16.0.0 - MIT License. Copyright (c) the ripgrep contributors.
+- **fd-find** 10.5.2 - MIT License. Copyright (c) the fd contributors.
+- **jq** 1.8.2 (Linux/macOS) - MIT License. Copyright (c) Stephen Dolan and the jq contributors.
+- **gojq** 0.12.20 (Windows jq-compatible JSON processor) - MIT License. Copyright (c) itchyny.
+- **ast-grep** 0.51.3 - MIT License. Copyright (c) the ast-grep contributors.
+- **pyelftools** 0.33 - Unlicense. Copyright (c) the pyelftools contributors.
+- **Capstone** 5.0.9 - BSD-3-Clause License. Copyright (c) the Capstone project contributors.
+- **dtc / libfdt** 1.7.2 (Linux/macOS full profile) - GPL-2.0-or-later / BSD-2-Clause. Copyright (c) the device tree compiler contributors.
 - **LLVM / Clang 23.1.6** (`clang`, `clang-23`, `clang_impl_*`, `llvm-tools`, `compiler-rt`, `libclang-cpp`, `llvm-openmp`) - Apache License 2.0 WITH LLVM-exception. Copyright (c) the LLVM Project contributors.
 - **Apple cctools and ld64** (`cctools`, `ld64`, osx-arm64) - Apple Public Source License 2.0 (APSL-2.0). Copyright (c) Apple Inc.
 - **Apple tapi** (`tapi`, osx-arm64) - NCSA License. Copyright (c) the tapi contributors.

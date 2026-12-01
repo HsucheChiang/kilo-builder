@@ -2,7 +2,8 @@
 
 ## 1. CLI-First Triage (Low Context Overhead)
 - For quick symbol inspection, ELF section/GOT/PLT analysis, or diffing two vendor `.so`/`.ko` binaries, prefer lightweight CLI tools and Python scripts (`pyelftools`, `lief`, `capstone`, `llvm-objdump`, `llvm-readelf`, `llvm-nm`, `${CROSS_COMPILE}objdump`) over launching heavy decompilers.
-- For firmware image inspection and extraction (`.bin`, `.img`, SquashFS, CPIO, DTB), use `binwalk` in the terminal (available on Linux/macOS). Note: `binwalk` is v3 (Rust rewrite); check `binwalk --help` before passing legacy v2 flags.
+- For firmware image inspection and extraction (`.bin`, `.img`, SquashFS, CPIO, DTB), use `binwalk` in the terminal (available on Linux/macOS). Note: `binwalk` is v3 (Rust rewrite); check `binwalk --help` before passing legacy v2 flags. On Linux/macOS, `dtc` is bundled for device-tree decompilation.
+- For Android APK/DEX inspection, prefer `jadx` on `PATH` (`jadx -d <out> <apk>`); `JADX_OPTS` defaults to `-Xmx4g` for large apps.
 
 ## 2. Enabling the `rea` MCP Server
 - The `rea` MCP server is **disabled by default** (`"enabled": false`) to preserve the model context window. Do not enable it for routine coding tasks.

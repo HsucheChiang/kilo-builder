@@ -2,6 +2,7 @@
 set -e
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+KILO_INTERNAL="$KIT_DIR"
 PROFILE="${1:-core}"
 
 if [ "$PROFILE" != "core" ] && [ "$PROFILE" != "full" ]; then
@@ -24,6 +25,7 @@ fi
 
 cd "$KIT_DIR"
 chmod +x kilo-tpl oc "bin/$PLAT/"*
+[ -d "$KILO_INTERNAL/opt/jadx/bin" ] && chmod +x "$KILO_INTERNAL/opt/jadx/bin/"* || true
 if [ "$OS" = "Darwin" ]; then
     xattr -dr com.apple.quarantine "$KIT_DIR/bin/$PLAT" "$KIT_DIR/opt" 2>/dev/null || true
 fi

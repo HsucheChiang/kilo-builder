@@ -9,12 +9,16 @@ $Profile = if (Test-Path $ProfileFile) { (Get-Content $ProfileFile -Raw).Trim() 
 
 $ExtraPaths = @(
     "$InternalDir\bin\win-64",
+    "$InternalDir\opt\jadx\bin",
     "$InternalDir\env",
     "$InternalDir\env\Scripts",
     "$InternalDir\env\Library\bin"
 ) -join ";"
 
 $env:PATH = "$ExtraPaths;$env:PATH"
+if ([string]::IsNullOrWhiteSpace($env:JADX_OPTS)) {
+    $env:JADX_OPTS = "-Xmx4g"
+}
 
 # Point upstream opencode CLI to the project-specific cached config instead of a root opencode.json.
 $ProjectOpencodeConfig = Join-Path (Get-Location).Path ".kilo-cache\opencode.json"

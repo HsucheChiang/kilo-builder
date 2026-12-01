@@ -33,6 +33,7 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
     mkdir -p "$INT_STAGE/bin/$PLAT" "$INT_STAGE/packs" "$INT_STAGE/opt"
 
     cp -f "$LAUNCHER_DIR/README.txt" "$ROOT_STAGE/"
+    cp -f "$BASE_DIR/kilo-kit/.cbmignore" "$ROOT_STAGE/"
     case "$PLAT" in
         win-64)
             cp -f "$LAUNCHER_DIR/Start-Kilo.vbs" "$LAUNCHER_DIR/kilo.cmd" "$ROOT_STAGE/"
@@ -67,6 +68,10 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
         cp -R "$BASE_DIR/kilo-kit/opt/ghidra" "$INT_STAGE/opt/ghidra"
     fi
 
+    if [ -d "$BASE_DIR/kilo-kit/opt/jadx" ]; then
+        cp -R "$BASE_DIR/kilo-kit/opt/jadx" "$INT_STAGE/opt/jadx"
+    fi
+
     if [ -d "$BASE_DIR/kilo-kit/opt/rea-$PLAT" ]; then
         cp -R "$BASE_DIR/kilo-kit/opt/rea-$PLAT" "$INT_STAGE/opt/rea"
         find "$INT_STAGE/opt/rea" -type d -name ".bin" | while IFS= read -r bin_dir; do
@@ -97,6 +102,9 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
             -name "*.sh" -o -name "ghidraRun" -o -name "analyzeHeadless" -o \
             \( -path "*/support/*" ! -name "*.*" \) \
         \) -exec chmod +x {} \;
+    fi
+    if [ -d "$INT_STAGE/opt/jadx/bin" ]; then
+        chmod +x "$INT_STAGE/opt/jadx/bin/jadx" "$INT_STAGE/opt/jadx/bin/jadx-gui" 2>/dev/null || true
     fi
 
     ZIP_OUT="$BASE_DIR/dist/kilo-kit-$PLAT.zip"

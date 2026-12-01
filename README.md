@@ -158,10 +158,12 @@ Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open 
 
 | Profile | Use case | Included |
 |---|---|---|
-| `core` | Embedded C/C++, code review, document conversion | `ripgrep`, `fd-find`, `cppcheck`, `poppler`, `pandoc`, Python 3.11, `pandas`, `openpyxl`, `python-docx`, `python-pptx`, `pyserial`, `markitdown` with `docx/pdf/pptx/xlsx` extras |
-| `full` | Reverse engineering, decompilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `binwalk` (Linux/macOS), Ghidra, and `rea-agents` |
+| `core` | Embedded C/C++, code review, document conversion | `ripgrep`, `fd-find`, `jq` (Windows: `gojq`), `ast-grep`, `cppcheck`, `poppler`, `pandoc`, Python 3.11, `pandas`, `openpyxl`, `python-docx`, `python-pptx`, `pyserial`, `markitdown` with `docx/pdf/pptx/xlsx` extras |
+| `full` | Reverse engineering, decompilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `pyelftools`, `capstone`, `binwalk` and `dtc` (Linux/macOS), Ghidra, `jadx` 1.5.7, and `rea-agents` |
 
 The bundled `clang` supports `-fsyntax-only`, `-E`, and native or cross-target `-c`/`-S` output. The resulting `.o`/`.s` files can be inspected with `llvm-objdump` and Ghidra. On Windows, linking a full `.exe` is optional; `-c` is sufficient for isolated ABI and structure-offset checks.
+
+The `full` profile also bundles `jadx` 1.5.7 (Apache-2.0) without a JRE at `_internal/opt/jadx`; `jadx`/`jadx.bat` are on `PATH` and `JADX_OPTS` defaults to `-Xmx4g`. `adb` is not bundled: conda-forge does not publish an Apache-2.0 `android-tools` package for all three platforms, so the kit ships no proprietary Google platform-tools binary.
 
 The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple Silicon users get decompilation without Rosetta.
 
@@ -171,16 +173,16 @@ Sizes are from the verified local build. Minor differences are expected between 
 
 | Artifact | Bytes | Size |
 |---|---:|---:|
-| `kilo-kit/packs/kilo-core-win-64.ps1` | 433,925,184 | 413.82 MiB |
-| `kilo-kit/packs/kilo-core-linux-64.sh` | 331,211,053 | 315.87 MiB |
-| `kilo-kit/packs/kilo-core-osx-arm64.sh` | 265,489,461 | 253.19 MiB |
-| `kilo-kit/packs/kilo-full-win-64.ps1` | 1,444,892,396 | 1377.96 MiB (1.35 GiB) |
-| `kilo-kit/packs/kilo-full-linux-64.sh` | 807,972,485 | 770.54 MiB |
-| `kilo-kit/packs/kilo-full-osx-arm64.sh` | 669,060,833 | 638.07 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,254,815,290 | 2.10 GiB (2,150.37 MiB) |
-| `dist/kilo-kit-linux-64.zip` | 1,633,699,759 | 1.52 GiB |
-| `dist/kilo-kit-osx-arm64.zip` | 1,522,195,734 | 1.42 GiB |
-| `dist/kilo-kit-vendor-assets.zip` | 1,222,381,506 | 1.14 GiB |
+| `kilo-kit/packs/kilo-core-win-64.ps1` | 456,131,648 | 435.00 MiB |
+| `kilo-kit/packs/kilo-core-linux-64.sh` | 341,558,917 | 325.74 MiB |
+| `kilo-kit/packs/kilo-core-osx-arm64.sh` | 275,657,101 | 262.89 MiB |
+| `kilo-kit/packs/kilo-full-win-64.ps1` | 1,466,928,192 | 1,398.97 MiB (1.37 GiB) |
+| `kilo-kit/packs/kilo-full-linux-64.sh` | 819,456,985 | 781.50 MiB |
+| `kilo-kit/packs/kilo-full-osx-arm64.sh` | 680,314,593 | 648.80 MiB |
+| `dist/kilo-kit-win-64.zip` | 2,363,060,361 | 2.20 GiB (2,253.59 MiB) |
+| `dist/kilo-kit-linux-64.zip` | 1,725,064,367 | 1.61 GiB (1,645.15 MiB) |
+| `dist/kilo-kit-osx-arm64.zip` | 1,613,173,874 | 1.50 GiB (1,538.44 MiB) |
+| `dist/kilo-kit-vendor-assets.zip` | 1,297,158,871 | 1.21 GiB (1,237.07 MiB) |
 
 ## Managing project files
 
@@ -209,7 +211,7 @@ export PATH="$HOME/.local/zip-local/root/usr/bin:$PATH"
 Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, and `kilo-kit/THIRD_PARTY_NOTICES.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive:
 
 ```text
-SHA256: 968322640893bdafa61faca9a8b44622ee03cd86821253e78c7288bc91b143d9
+SHA256: CFD714B9C9EC421B060DD470733E83C9772D356CF1E59313564DB3788C9EB3FB
 ```
 
 The build scripts stop with a clear error if either directory is missing.

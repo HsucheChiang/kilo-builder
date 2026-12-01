@@ -535,38 +535,41 @@ def isolated_env_md():
     if is_windows():
         return """# Isolated Toolchain PATH Rules (Windows)
 
-Kilo Code Agent shells do not inherit `terminal.integrated.env.windows` and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, or `binwalk` (when available), prepend the kit environment directories to `$env:PATH` (or call the executables directly from these directories).
+Kilo Code Agent shells do not inherit `terminal.integrated.env.windows` and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, `jadx`, or `binwalk` (when available), prepend the kit environment directories to `$env:PATH` (or call the executables directly from these directories).
 
 ```powershell
-$env:PATH = "KIT_DIR_PLACEHOLDER\\env;KIT_DIR_PLACEHOLDER\\env\\Library\\bin;KIT_DIR_PLACEHOLDER\\env\\Scripts;$env:PATH"
+$env:PATH = "KIT_DIR_PLACEHOLDER\\env;KIT_DIR_PLACEHOLDER\\env\\Library\\bin;KIT_DIR_PLACEHOLDER\\env\\Scripts;KIT_DIR_PLACEHOLDER\\opt\\jadx\\bin;$env:PATH"
 ```
 
 Or invoke tools directly:
 - `KIT_DIR_PLACEHOLDER\\env\\python.exe`
 - `KIT_DIR_PLACEHOLDER\\env\\Library\\bin\\llvm-objdump.exe`
 - `KIT_DIR_PLACEHOLDER\\env\\Library\\bin\\cppcheck.exe`
+- `KIT_DIR_PLACEHOLDER\\opt\\jadx\\bin\\jadx.bat`
 - `KIT_DIR_PLACEHOLDER\\env\\Scripts\\binwalk.exe` (if installed)
 """.replace("KIT_DIR_PLACEHOLDER", KIT_INTERNAL)
     return """# Isolated Toolchain PATH Rules (Linux / macOS)
 
-Kilo Code Agent shells do not inherit `terminal.integrated.env.linux` (or `terminal.integrated.env.osx`) and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, or `binwalk` (when available), prepend the kit environment directory to `PATH` (or call the executables directly from this directory).
+Kilo Code Agent shells do not inherit `terminal.integrated.env.linux` (or `terminal.integrated.env.osx`) and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, `jadx`, or `binwalk` (when available), prepend the kit environment directory to `PATH` (or call the executables directly from this directory).
 
 ```bash
-export PATH="KIT_DIR_PLACEHOLDER/env/bin:$PATH"
+export PATH="KIT_DIR_PLACEHOLDER/env/bin:KIT_DIR_PLACEHOLDER/opt/jadx/bin:$PATH"
 ```
 
 Or invoke tools directly:
 - `KIT_DIR_PLACEHOLDER/env/bin/python`
 - `KIT_DIR_PLACEHOLDER/env/bin/llvm-objdump`
 - `KIT_DIR_PLACEHOLDER/env/bin/cppcheck`
+- `KIT_DIR_PLACEHOLDER/opt/jadx/bin/jadx`
 - `KIT_DIR_PLACEHOLDER/env/bin/binwalk` (if installed)
 """.replace("KIT_DIR_PLACEHOLDER", KIT_INTERNAL)
 
 
 def workspace_doc(profile):
     if is_windows():
-        path_value = "%s;%s;%s;%s;${env:PATH}" % (
+        path_value = "%s;%s;%s;%s;%s;${env:PATH}" % (
             join(KIT_INTERNAL, "bin", "win-64"),
+            join(KIT_INTERNAL, "opt", "jadx", "bin"),
             join(KIT_INTERNAL, "env"),
             join(KIT_INTERNAL, "env", "Scripts"),
             join(KIT_INTERNAL, "env", "Library", "bin"),
@@ -575,8 +578,9 @@ def workspace_doc(profile):
         cache = "${workspaceFolder}\\.kilo-cache\\cache"
         data = "${workspaceFolder}\\.kilo-cache\\data"
     else:
-        path_value = "%s:%s:${env:PATH}" % (
+        path_value = "%s:%s:%s:${env:PATH}" % (
             join(KIT_INTERNAL, "bin", platform_key()),
+            join(KIT_INTERNAL, "opt", "jadx", "bin"),
             join(KIT_INTERNAL, "env", "bin"),
         )
         key = (
@@ -586,7 +590,12 @@ def workspace_doc(profile):
         )
         cache = "${workspaceFolder}/.kilo-cache/cache"
         data = "${workspaceFolder}/.kilo-cache/data"
-    env_map = {"PATH": path_value, "XDG_CACHE_HOME": cache, "XDG_DATA_HOME": data}
+    env_map = {
+        "PATH": path_value,
+        "JADX_OPTS": os.environ.get("JADX_OPTS") or "-Xmx4g",
+        "XDG_CACHE_HOME": cache,
+        "XDG_DATA_HOME": data,
+    }
     if profile == "full":
         ghidra = join(KIT_INTERNAL, "opt", "ghidra")
         if os.path.isdir(ghidra):

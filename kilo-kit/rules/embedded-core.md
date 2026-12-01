@@ -2,6 +2,7 @@
 
 ## 1. Code Navigation & Static Analysis
 -Always use `rg` for text search and `fd` for file discovery.
+-Use `jq` on POSIX and `gojq` on Windows for JSON queries; use `ast-grep` (`sg`) for syntax-aware structural search and rewrites.
 -Prefer the `cbm` (codebase-memory-mcp) tools to trace cross-module call graphs and symbol references instead of reading large source files in full.
 -This is a cross-compilation environment. **Never** include host system headers (`/usr/include`).
 -After modifying C/C++ files, run `cppcheck --enable=warning,portability <file>` on changed files to catch pointer, bounds, or memory issues, then verify with the project's single-module build command.
