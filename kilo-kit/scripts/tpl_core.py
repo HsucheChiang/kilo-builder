@@ -55,8 +55,8 @@ HYBRID_TEMPLATE = """# Hybrid Mode: Remote Build Host & Boards
 
 - Remote build host (SSH): `ssh BUILD_HOST "cd REMOTE_PATH && make -j8"` - run heavy builds where the toolchain lives.
 - Linux board (SSH): `ssh root@BOARD_HOST` - deploy modules/binaries and read `dmesg` on the target.
-- Android board (ADB): `adb -s SERIAL push out/app /data/local/tmp/ && adb shell /data/local/tmp/app`.
-- Copy remote artifacts into `.kilo-cache/remote/` before local `rea`/`llvm-*` analysis (`scp` or `adb pull`).
+- Android board (ADB, using the host-provided adb): `adb -s SERIAL push out/app /data/local/tmp/ && adb shell /data/local/tmp/app`.
+- Copy remote artifacts into `.kilo-cache/remote/` before local `rea`/`llvm-*` analysis (`scp` or `adb pull` with a host adb).
 - Local side: edit sources, run `clang -fsyntax-only`, and analyze pulled binaries with `.kilo-cache/remote/` paths.
 - Keep credentials in `kilo-kit/user/.env`; this file only documents hosts and commands.
 """
@@ -70,7 +70,9 @@ def usage():
     sys.stderr.write(
         "Usage: tpl_core.py {sync|apply|hybrid|apply-hybrid|runtime-dir|clean}\n"
         "  sync                 apply builtin defaults and user/config.json\n"
+        "  apply                alias for sync\n"
         "  hybrid [ssh] [path]  create .kilo-hybrid.md when missing, then sync\n"
+        "  apply-hybrid         alias for hybrid\n"
         "  runtime-dir          print the CBM daemon runtime directory\n"
         "  clean                remove generated project files and caches\n"
     )
@@ -535,7 +537,7 @@ def isolated_env_md():
     if is_windows():
         return """# Isolated Toolchain PATH Rules (Windows)
 
-Kilo Code Agent shells do not inherit `terminal.integrated.env.windows` and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, `jadx`, or `binwalk` (when available), prepend the kit environment directories to `$env:PATH` (or call the executables directly from these directories).
+Kilo Code Agent shells do not inherit `terminal.integrated.env.windows` and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, `jq`, `ast-grep`, `jadx`, or `binwalk` (when available), prepend the kit environment directories to `$env:PATH` (or call the executables directly from these directories).
 
 ```powershell
 $env:PATH = "KIT_DIR_PLACEHOLDER\\env;KIT_DIR_PLACEHOLDER\\env\\Library\\bin;KIT_DIR_PLACEHOLDER\\env\\Scripts;KIT_DIR_PLACEHOLDER\\opt\\jadx\\bin;$env:PATH"
@@ -547,10 +549,11 @@ Or invoke tools directly:
 - `KIT_DIR_PLACEHOLDER\\env\\Library\\bin\\cppcheck.exe`
 - `KIT_DIR_PLACEHOLDER\\opt\\jadx\\bin\\jadx.bat`
 - `KIT_DIR_PLACEHOLDER\\env\\Scripts\\binwalk.exe` (if installed)
+- `gojq` is available as `KIT_DIR_PLACEHOLDER\\env\\Library\\bin\\gojq.exe`; POSIX users use `jq` instead.
 """.replace("KIT_DIR_PLACEHOLDER", KIT_INTERNAL)
     return """# Isolated Toolchain PATH Rules (Linux / macOS)
 
-Kilo Code Agent shells do not inherit `terminal.integrated.env.linux` (or `terminal.integrated.env.osx`) and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, `jadx`, or `binwalk` (when available), prepend the kit environment directory to `PATH` (or call the executables directly from this directory).
+Kilo Code Agent shells do not inherit `terminal.integrated.env.linux` (or `terminal.integrated.env.osx`) and VS Code's single-instance IPC drops the PATH injected by launcher scripts. Before running any terminal command that invokes `python`, `llvm-*`, `cppcheck`, `jq`, `ast-grep`, `jadx`, or `binwalk` (when available), prepend the kit environment directory to `PATH` (or call the executables directly from this directory).
 
 ```bash
 export PATH="KIT_DIR_PLACEHOLDER/env/bin:KIT_DIR_PLACEHOLDER/opt/jadx/bin:$PATH"
@@ -562,6 +565,7 @@ Or invoke tools directly:
 - `KIT_DIR_PLACEHOLDER/env/bin/cppcheck`
 - `KIT_DIR_PLACEHOLDER/opt/jadx/bin/jadx`
 - `KIT_DIR_PLACEHOLDER/env/bin/binwalk` (if installed)
+- `jq` and `ast-grep` are available under `KIT_DIR_PLACEHOLDER/env/bin`; Windows uses `gojq` instead of `jq`.
 """.replace("KIT_DIR_PLACEHOLDER", KIT_INTERNAL)
 
 

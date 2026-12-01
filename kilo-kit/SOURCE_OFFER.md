@@ -1,7 +1,7 @@
 # Source Code Offer
 
-`kilo-kit` includes unmodified binary packages under GPL, LGPL, MPL, APSL,
-and FTL-compatible terms. The exact versions and build strings are pinned in
+`kilo-kit` includes binary packages under GPL, LGPL, MPL, APSL, and
+FTL-compatible terms. The exact versions and build strings are pinned in
 `licenses/pixi.lock`. The corresponding source code for each package is
 available from the conda-forge feedstock and/or upstream repository listed
 below. This is a written offer, valid for at least three years from the date

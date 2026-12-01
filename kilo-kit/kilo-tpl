@@ -18,7 +18,7 @@ else
 fi
 case "$KIT_FS" in 9p|nfs|nfs4|v9fs|smbfs) KIT_ON_REMOTE=1 ;; *) KIT_ON_REMOTE=0 ;; esac
 if [ "$KIT_ON_REMOTE" = "1" ] || [ ! -x "$RUNTIME_BIN" ]; then
-    echo "[ERROR] kilo-kit runtime check failed: '$RUNTIME_BIN' missing/not executable or kilo-kit is on a 9p/NFS/SMB filesystem. Extract kilo-kit-linux-64.zip with native unzip under ~/dev (WSL2/Linux), not from Windows into /mnt/c or a network share." >&2
+    echo "[ERROR] kilo-kit runtime check failed: '$RUNTIME_BIN' missing/not executable or kilo-kit is on a 9p/NFS/SMB filesystem. Extract the matching platform zip with native unzip under ~/dev (WSL2/Linux or macOS), not from Windows into /mnt/c or a network share." >&2
     exit 1
 fi
 

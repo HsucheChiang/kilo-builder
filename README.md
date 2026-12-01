@@ -4,7 +4,7 @@
 
 ## Core features
 
-- **100% offline-first**: all runtimes, compilers, document tools, and MCP servers ship inside the kit. No network access is required at run time.
+- **100% offline-first**: all runtimes, compilers, document tools, and MCP servers required by the default workflows ship inside the kit. No network access is required for toolchain use; optional host tools such as `adb` are called out separately.
 - **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory (on NFS/9p it is linked to `/tmp/$USER`); personal data stays inside the kit's `user/` folder.
 - **Single personal space**: API keys, custom providers, private MCP servers, and native login caches all live in `kilo-kit/user/` and survive kit upgrades.
 - **Integrated code graph and reverse engineering**: `cbm` (`codebase-memory-mcp`) indexes the project, while `rea` adds Ghidra decompilation, cross-references, and binary analysis through MCP.
@@ -22,11 +22,63 @@ Project output stays in the project: `.kilo/` (agent config and rules) and `.kil
 
 The whole template logic is one standard-library Python 3 script, `_internal/scripts/tpl_core.py`. `kilo-tpl` and `kilo-tpl.ps1` are thin forwarders to it, so Windows and Linux/macOS can never drift apart.
 
+### Directory layout
+
+```text
+kilo-kit/
+|-- kilo.cmd / kilo / Start-Kilo.command
+|-- templates/                  Example user.env and user-config.json
+|-- _internal/
+|   |-- bin/<platform>/          opencode and codebase-memory-mcp
+|   |-- env/                     Extracted offline environment after first launch
+|   |-- opt/                     Ghidra, jadx, and REA Node trees
+|   |-- packs/                   Six self-extracting offline packs
+|   |-- rules/                   embedded-core.md and re-tools.md
+|   |-- scripts/                 tpl_core.py and launch environment helpers
+|   |-- licenses/                License texts, pixi.lock, and PyPI manifest
+|   |-- THIRD_PARTY_NOTICES.md
+|   `-- SOURCE_OFFER.md
+`-- user/                        Personal space (created on first use; never packaged)
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete repository layout and build pipeline.
+
 ## Start in 30 seconds (zero config)
 
-1. Extract the release zip for your platform.
-2. `cd` into any project.
-3. Run the kit launcher.
+### Windows: reassemble the split archive first
+
+The Windows release is larger than 2 GiB, so GitHub Releases publishes it as two byte-for-byte parts. Reassemble the archive before extracting it, then verify the result against `dist/SHA256SUMS.txt` or the checksum block below.
+
+PowerShell:
+
+```powershell
+$out = [IO.File]::Create("$PWD\kilo-kit-win-64.zip")
+foreach ($part in ".001", ".002") {
+    $in = [IO.File]::OpenRead("$PWD\kilo-kit-win-64.zip$part")
+    $in.CopyTo($out)
+    $in.Dispose()
+}
+$out.Dispose()
+Get-FileHash .\kilo-kit-win-64.zip -Algorithm SHA256
+```
+
+Command Prompt:
+
+```bat
+copy /b kilo-kit-win-64.zip.001 + kilo-kit-win-64.zip.002 kilo-kit-win-64.zip
+certutil -hashfile kilo-kit-win-64.zip SHA256
+```
+
+macOS or Linux:
+
+```bash
+cat kilo-kit-win-64.zip.001 kilo-kit-win-64.zip.002 > kilo-kit-win-64.zip
+shasum -a 256 kilo-kit-win-64.zip
+```
+
+With 7-Zip, open `kilo-kit-win-64.zip.001` and choose **Extract**; 7-Zip automatically appends the `.002` part. Do not rename the parts.
+
+The joined file must be exactly **2,181,736,338 bytes** with SHA-256 `4e0a8e7cfbbe97ce15afd023c2fe074de3665d2def8e1b20cedbace63c919931`. The original `.001` and `.002` files remain available for GitHub Releases uploads; do not delete them after joining.
 
 ### Windows (PowerShell)
 
@@ -126,7 +178,7 @@ Changes take effect the next time you run `kilo`/`oc`; there is no manual `apply
 
 - Remote build host (SSH): `ssh buildbox "cd ~/bsp && make -j8"` - run heavy builds where the toolchain lives.
 - Linux board (SSH): `ssh root@board.local` - deploy modules and read `dmesg` on the target.
-- Android board (ADB): `adb -s SERIAL push out/app /data/local/tmp/ && adb shell /data/local/tmp/app`.
+- Android board (ADB, host-provided `adb`): `adb -s SERIAL push out/app /data/local/tmp/ && adb shell /data/local/tmp/app`.
 - Copy remote artifacts into `.kilo-cache/remote/` before local `rea`/`llvm-*` analysis (`scp` or `adb pull`).
 ```
 
@@ -163,9 +215,43 @@ Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open 
 
 The bundled `clang` supports `-fsyntax-only`, `-E`, and native or cross-target `-c`/`-S` output. The resulting `.o`/`.s` files can be inspected with `llvm-objdump` and Ghidra. On Windows, linking a full `.exe` is optional; `-c` is sufficient for isolated ABI and structure-offset checks.
 
-The `full` profile also bundles `jadx` 1.5.7 (Apache-2.0) without a JRE at `_internal/opt/jadx`; `jadx`/`jadx.bat` are on `PATH` and `JADX_OPTS` defaults to `-Xmx4g`. `adb` is not bundled: conda-forge does not publish an Apache-2.0 `android-tools` package for all three platforms, so the kit ships no proprietary Google platform-tools binary.
+The `full` profile also bundles `jadx` 1.5.7 (Apache-2.0) without a JRE at `_internal/opt/jadx`; `jadx`/`jadx.bat` are on `PATH` and `JADX_OPTS` defaults to `-Xmx4g`. `adb` is not bundled: conda-forge does not publish an Apache-2.0 `android-tools` package for all three platforms. If you need ADB workflows, install platform-tools from your system Android SDK and keep `adb` on `PATH`; the kit does not ship a proprietary Google platform-tools binary.
 
 The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple Silicon users get decompilation without Rosetta.
+
+## Toolchain reference
+
+| Command | Purpose | Platforms |
+|---|---|---|
+| `opencode` / `opencode.exe` | OpenCode/Kilo CLI v2.4.3; syncs the project and starts an interactive session | All |
+| `rg` (`ripgrep`) | Fast literal and regular-expression text search | All |
+| `fd` (`fd-find`) | Fast file discovery by name or pattern | All |
+| `ast-grep` (`sg`) | Syntax-aware structural search and rewrites | All |
+| `jq` | JSON query and transformation | Linux, macOS |
+| `gojq` | jq-compatible JSON query and transformation | Windows |
+| `jadx` / `jadx.bat` | APK, DEX, and JAR decompilation; `JADX_OPTS=-Xmx4g` by default | Full profile |
+| `pyelftools` | Python ELF parsing library for sections, symbols, and relocations | Full profile |
+| `capstone` | Python disassembly library for lightweight instruction-level triage | Full profile |
+| `llvm-readelf`, `llvm-nm`, `llvm-objdump` | Native ELF inspection, symbol listing, and disassembly | All |
+| `clang` | Syntax checks, macro expansion, and native or cross-target object/assembly output | Full profile |
+| `binwalk` | Firmware image inspection and extraction | Linux, macOS (full profile) |
+| `dtc` | Device-tree source and blob inspection | Linux, macOS (full profile) |
+| `cbm` | Project code graph and symbol/call-path queries through MCP | All |
+| `rea` | Ghidra-backed decompilation and cross-reference analysis through MCP | Full profile |
+| `adb` | Android device access; **not bundled**, use a system Android SDK/platform-tools installation | Host-provided |
+
+`jq` is not published for Windows on conda-forge, so the Windows environment exposes the compatible `gojq` command instead. `adb` is intentionally not bundled because conda-forge does not provide an Apache-2.0 `android-tools` package for all three platforms; install platform-tools from your system Android SDK and keep it on `PATH` if you need ADB workflows.
+
+## Troubleshooting
+
+- **Windows archive will not extract.** Join `.001` and `.002` first, then verify the exact byte count and SHA-256 in the split-archive section. Extract with `tar.exe -xf`, PowerShell `Expand-Archive`, or 7-Zip.
+- **The kit refuses to start on WSL2, NFS, or SMB.** Extract the kit into a native Linux filesystem such as `~/dev`; do not run it from `/mnt/c` or a network share. Projects themselves may remain on those filesystems because sync relocates `.kilo-cache` automatically.
+- **macOS reports an unidentified developer or quarantine warning.** Run `xattr -dr com.apple.quarantine "$KIT"` once after extraction.
+- **`jq` is missing on Windows.** Use `gojq` instead; both accept the same query syntax for the JSON workflows covered by the kit.
+- **`adb` is missing.** It is not shipped in the kit. Install Android platform-tools from your system SDK and ensure `adb` is on `PATH`; Xilinx/SoC vendor tools that bundle their own ADB also work.
+- **`jadx` fails with a memory error.** Set `JADX_OPTS` explicitly, for example `JADX_OPTS="-Xmx8g"` on a large APK. The default is `-Xmx4g`.
+- **A license or MKL check fails during a build.** Inspect the reported archive and run `python scripts/verify_licenses.py` directly; release builds intentionally refuse to continue until the record or missing text is fixed.
+- **The checksum does not match.** Re-download the artifact and compare against `dist/SHA256SUMS.txt`; for Windows, confirm that both split parts came from the same release.
 
 ## Release artifact sizes
 
@@ -179,12 +265,25 @@ Sizes are from the verified local build. Minor differences are expected between 
 | `kilo-kit/packs/kilo-full-win-64.ps1` | 1,312,958,872 | 1,252.14 MiB (1.22 GiB) |
 | `kilo-kit/packs/kilo-full-linux-64.sh` | 819,456,985 | 781.50 MiB |
 | `kilo-kit/packs/kilo-full-osx-arm64.sh` | 680,314,593 | 648.80 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,181,734,842 | 2.03 GiB (2,080.66 MiB) |
-| `dist/kilo-kit-linux-64.zip` | 1,775,655,843 | 1.65 GiB (1,693.40 MiB) |
-| `dist/kilo-kit-osx-arm64.zip` | 1,663,687,609 | 1.55 GiB (1,586.62 MiB) |
-| `dist/kilo-kit-vendor-assets.zip` | 1,450,210,020 | 1.35 GiB (1,383.03 MiB) |
+| `dist/kilo-kit-win-64.zip` | 2,181,736,338 | 2.03 GiB (2,080.66 MiB) |
+| `dist/kilo-kit-linux-64.zip` | 1,775,657,339 | 1.65 GiB (1,693.40 MiB) |
+| `dist/kilo-kit-osx-arm64.zip` | 1,663,689,105 | 1.55 GiB (1,586.62 MiB) |
+| `dist/kilo-kit-vendor-assets.zip` | 1,450,209,997 | 1.35 GiB (1,383.03 MiB) |
 | `dist/kilo-kit-win-64.zip.001` | 1,992,294,400 | 1,900.00 MiB |
-| `dist/kilo-kit-win-64.zip.002` | 189,440,442 | 180.66 MiB |
+| `dist/kilo-kit-win-64.zip.002` | 189,441,938 | 180.66 MiB |
+
+SHA-256 checksums for the current verified build:
+
+```text
+4e0a8e7cfbbe97ce15afd023c2fe074de3665d2def8e1b20cedbace63c919931  kilo-kit-win-64.zip
+fddbb0525300f47f4b90474200960b8feb340047621529cc9455ecca8384a027  kilo-kit-linux-64.zip
+71dbab1ab66f3b91860a2e0f7c9f22154ec4f1252a66333cfc0d352652002563  kilo-kit-osx-arm64.zip
+ecd5f7d04edd3ae34a4463ecff1bb0af7ea5c3782dd0c10142c9c223c9c64bd6  kilo-kit-vendor-assets.zip
+cf73466fe5268e7f0a188b349ed0be2c729c68d92d9578c7264f01c70d1d911f  kilo-kit-win-64.zip.001
+f49ff62da55cd0b65a28575ff232b02c74f901ee0f14d5fa5c5325221df867e7  kilo-kit-win-64.zip.002
+```
+
+These values must match `dist/SHA256SUMS.txt`. The `.001` and `.002` files are transport parts for the 2.03 GiB Windows archive; the complete `kilo-kit-win-64.zip` is also published for direct use.
 
 ## Managing project files
 
@@ -210,10 +309,10 @@ apt-get download zip && dpkg-deb -x zip_*.deb root
 export PATH="$HOME/.local/zip-local/root/usr/bin:$PATH"
 ```
 
-Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, and `kilo-kit/THIRD_PARTY_NOTICES.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive:
+Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, `kilo-kit/THIRD_PARTY_NOTICES.md`, and `kilo-kit/SOURCE_OFFER.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive:
 
 ```text
-SHA256: 6470F233F21C01BC181F75605D275B57FB8775204B6464D58EF6C997AA2C42B3
+SHA256: ECD5F7D04EDD3AE34A4463ECFF1BB0AF7EA5C3782DD0C10142C9C223C9C64BD6
 ```
 
 The build scripts stop with a clear error if either directory is missing.
@@ -264,6 +363,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository layout, upgrade checkp
   - `re-tools.md` uses `rea_*` tool names with a tiered llvm/rea workflow and conditional retry circuit breaker.
 - **Next**: evaluate per-project remote artifact caching and additional rule packs.
 
-## License
+## Licensing and source offer
 
-The build scripts, launchers, and configuration templates in `kilo-builder` are licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Third-party open-source binaries and packages bundled in `kilo-kit` remain governed by their respective upstream licenses. The Windows UCRT and Visual C++ runtime are Microsoft system runtime components and are covered by their own Microsoft license terms. See `kilo-kit/THIRD_PARTY_NOTICES.md`, `kilo-kit/SOURCE_OFFER.md`, `kilo-kit/licenses/pixi.lock`, and `kilo-kit/licenses/pypi-packages-manifest.txt` for the complete attribution and source-offer records. Intel MKL is not bundled; Windows BLAS/LAPACK use OpenBLAS.
+The build scripts, launchers, and configuration templates in `kilo-builder` are licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Third-party binaries and packages bundled in `kilo-kit` remain governed by their respective upstream licenses. The Windows UCRT and Visual C++ runtime are Microsoft system runtime components covered by their own Microsoft license terms. See `kilo-kit/THIRD_PARTY_NOTICES.md`, `kilo-kit/SOURCE_OFFER.md`, `kilo-kit/licenses/pixi.lock`, and `kilo-kit/licenses/pypi-packages-manifest.txt` for complete attribution and source-offer records. Intel MKL is not bundled; Windows BLAS/LAPACK use OpenBLAS. The kit also ships `.cbmignore` at its root and excludes `opt/` from codebase-memory-mcp indexing.

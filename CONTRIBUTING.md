@@ -14,6 +14,7 @@ kilo-builder/
 |-- README.md                     Public project overview and quick start
 |-- CONTRIBUTING.md               This maintainer guide
 |-- LICENSE                       MIT License for the kilo-builder project
+|-- .cbmignore                    Excludes opt/ from codebase-memory-mcp indexing
 |-- kilo-kit/                     Source tree installed as the offline bundle
 |   |-- bin/
 |   |   |-- linux-64/             opencode, codebase-memory-mcp
@@ -55,7 +56,10 @@ kilo-builder/
     |-- kilo-kit-vendor-assets.zip
     |-- kilo-kit-linux-64.zip
     |-- kilo-kit-osx-arm64.zip
-    `-- kilo-kit-win-64.zip
+    |-- kilo-kit-win-64.zip
+    |-- kilo-kit-win-64.zip.001
+    |-- kilo-kit-win-64.zip.002
+    `-- SHA256SUMS.txt
 ```
 
 ## 2. Build pipeline
@@ -70,10 +74,10 @@ kilo-builder/
 5. `scripts/verify_licenses.py` checks the packs for forbidden MKL archives and requires a license record for every `.conda` and `.whl`.
 6. `build.ps1` (Windows) or `build.sh` (Linux/macOS) stages `kilo-kit` into `dist/stage-<platform>/kilo-kit/` and creates the three release zips.
 
-The `kilo-kit/bin` and `kilo-kit/opt` source trees are distributed as `kilo-kit-vendor-assets.zip` on the GitHub Releases page and are intentionally excluded from Git. Extract the archive to the repository root before building and verify:
+The `kilo-kit/bin` and `kilo-kit/opt` source trees are distributed as `kilo-kit-vendor-assets.zip` on the GitHub Releases page and are intentionally excluded from Git. The archive also restores `kilo-kit/licenses`, `kilo-kit/THIRD_PARTY_NOTICES.md`, and `kilo-kit/SOURCE_OFFER.md`. Extract it to the repository root before building and verify:
 
 ```text
-SHA256: 6470F233F21C01BC181F75605D275B57FB8775204B6464D58EF6C997AA2C42B3
+SHA256: ECD5F7D04EDD3AE34A4463ECFF1BB0AF7EA5C3782DD0C10142C9C223C9C64BD6
 ```
 
 The build scripts stop with a clear error if either directory is missing.
@@ -81,6 +85,7 @@ The build scripts stop with a clear error if either directory is missing.
 Both build scripts copy the same logical payload:
 
 - Top-level launchers: `Start-Kilo.vbs` + `kilo.cmd` on Windows, `Start-Kilo.command` + `kilo` on macOS, `kilo` on Linux.
+- Top-level `.cbmignore`, which keeps `opt/` out of codebase-memory-mcp indexing in the extracted kit.
 - `_internal/` scripts (including `scripts/`), `licenses/`, `rules/`, `bin/<platform>/`, `THIRD_PARTY_NOTICES.md`, `SOURCE_OFFER.md`, and the matching platform packs.
 - `templates/` at the zip root, so users can copy `templates/user.env.example` and `templates/user-config.example.json` into `user/`.
 - `opt/ghidra`, `opt/jadx`, and `opt/rea` (created from `opt/rea-<platform>` with `.bin` directories stripped).
@@ -198,7 +203,7 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 4. Add a `doctor` check for full-profile-only tools, similar to the bundled `clang` check.
 5. Update the relevant rule file if agents should prefer the new tool.
 
-`jq` is not published for `win-64` on conda-forge, so Windows uses the jq-compatible `gojq` package while Linux/macOS use `jq`. `android-tools`/`adb` is not published on conda-forge for any of the three platforms; do not substitute the proprietary Google platform-tools binary. Add an Apache-2.0 `android-tools` dependency only after it resolves for `linux-64`, `osx-arm64`, and `win-64`.
+`jq` is not published for `win-64` on conda-forge, so Windows uses the jq-compatible `gojq` package while Linux/macOS use `jq`. `android-tools`/`adb` is not published on conda-forge for any of the three platforms, so the kit does not redistribute Google platform-tools. If ADB workflows are needed, use a system Android SDK `adb` from the host and keep it on `PATH`. Add an Apache-2.0 `android-tools` dependency only after it resolves for `linux-64`, `osx-arm64`, and `win-64`.
 
 ### Standalone prebuilt binaries
 
@@ -237,7 +242,7 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 - Run `PSParser::Tokenize` over every `.ps1` file, including `scripts/launch-env.ps1` and both launcher scripts.
 - Run `bash -n` over `build.sh`, `init.sh`, `kilo-tpl`, `oc`, `scripts/launch_env.sh`, and the top-level `kilo`.
 - Confirm UTF-8 without BOM for scripts, rules, and public documentation.
-- Confirm public documentation is ASCII-only English.
+- Confirm public documentation is written in English; upstream legal texts may contain non-ASCII characters.
 - Confirm Unix scripts use LF line endings.
 
 ### Pack verification
@@ -260,6 +265,8 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 - For Linux and macOS zips, confirm `kilo`, `Start-Kilo.command`, `init.sh`, `kilo-tpl`, `oc`, `bin/<platform>/*`, `remote-bin/*`, `opt/jadx/bin/jadx*`, and `opt/ghidra/support/analyzeHeadless` have POSIX `+x`.
 - Confirm all Unix scripts are LF-only and BOM-free.
 - Compare entry sets between `build.ps1` and `build.sh` output; they must match.
+- Confirm every platform zip has a root `.cbmignore` that excludes `opt/`.
+- Verify that `kilo-kit-win-64.zip.001` and `.002` concatenate to the exact byte count and SHA-256 shown in `README.md` and `dist/SHA256SUMS.txt`.
 
 ### Runtime smoke test
 
@@ -295,7 +302,7 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 
 ### Documentation and release data
 
-- Update the release artifact size table in `README.md` with the latest bytes and timestamps.
+- Update the release artifact size table in `README.md` with the latest exact byte counts and human-readable sizes, and confirm every checksum matches `dist/SHA256SUMS.txt`.
 - If `kilo-kit/launcher/README.txt` changes, rebuild only the zips with `build.ps1`; do not re-run `pixi-pack`.
 - Keep build and pack logs in temporary files; do not commit full logs.
 

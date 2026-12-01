@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This distribution (`kilo-kit`) redistributes unmodified upstream open-source binaries and packages together with the necessary Microsoft Windows system runtime components (UCRT and the Visual C++ 2015-2022 runtime). Intel MKL is intentionally not included: the Windows environments use the BSD-3-Clause OpenBLAS implementation for BLAS and LAPACK.
+This distribution (`kilo-kit`) redistributes upstream binaries and packages, including open-source components and the necessary Microsoft Windows system runtime components (UCRT and the Visual C++ 2015-2022 runtime). Intel MKL is intentionally not included: the Windows environments use the BSD-3-Clause OpenBLAS implementation for BLAS and LAPACK.
 
 License records and texts are provided in these locations:
 

@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Verify that every packed conda/PyPI artifact has a license record.
 
-The release packs contain self-extracting base64 tar archives.  Each conda
+The release packs contain self-extracting base64 tar archives. Each conda
 package is checked against the license metadata in licenses/pixi.lock, and each
 wheel is checked against licenses/pypi-packages-manifest.txt plus the wheel's
-own license files/metadata.  Proprietary MKL archives are rejected.
+own license files and metadata. Proprietary MKL archives are rejected.
+
+Usage:
+    python scripts/verify_licenses.py
+    python scripts/verify_licenses.py --write-pypi-manifest
 """
 
 import base64
@@ -194,6 +198,9 @@ def write_pypi_manifest():
 
 
 def main():
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__.strip())
+        return 0
     if "--write-pypi-manifest" in sys.argv:
         write_pypi_manifest()
         return 0
