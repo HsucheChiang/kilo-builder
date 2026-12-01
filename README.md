@@ -78,7 +78,7 @@ shasum -a 256 kilo-kit-win-64.zip
 
 With 7-Zip, open `kilo-kit-win-64.zip.001` and choose **Extract**; 7-Zip automatically appends the `.002` part. Do not rename the parts.
 
-The joined file must be exactly **2,181,736,338 bytes** with SHA-256 `4e0a8e7cfbbe97ce15afd023c2fe074de3665d2def8e1b20cedbace63c919931`. The original `.001` and `.002` files remain available for GitHub Releases uploads; do not delete them after joining.
+The joined file should be approximately **2.0 GiB**. Verify the download against the `SHA256SUMS.txt` file attached to the GitHub Release instead of relying on a checksum copied into this document. The original `.001` and `.002` files remain available for GitHub Releases uploads; do not delete them after joining.
 
 ### Windows (PowerShell)
 
@@ -88,8 +88,9 @@ tar.exe -xf .\kilo-kit-win-64.zip -C C:\kilo-kit
 $Kit = "C:\kilo-kit\kilo-kit"
 
 Set-Location C:\path\to\project
-& "$Kit\kilo.cmd" run      # first run extracts the environment, syncs, then starts the CLI
-& "$Kit\kilo.cmd" vscode   # sync + open the VS Code workspace
+# Pick one: run (terminal CLI) or vscode (VS Code workspace).
+& "$Kit\kilo.cmd" run
+& "$Kit\kilo.cmd" vscode
 ```
 
 ### Linux
@@ -99,8 +100,9 @@ unzip -q kilo-kit-linux-64.zip -d "$HOME/kilo-kit"
 KIT="$HOME/kilo-kit/kilo-kit"
 
 cd /path/to/project
-"$KIT/kilo" run      # first run extracts the environment, syncs, then starts the CLI
-"$KIT/kilo" vscode   # sync + open the VS Code workspace
+# Pick one: run (terminal CLI) or vscode (VS Code workspace).
+"$KIT/kilo" run
+"$KIT/kilo" vscode
 ```
 
 ### macOS
@@ -111,9 +113,197 @@ KIT="$HOME/kilo-kit/kilo-kit"
 xattr -dr com.apple.quarantine "$KIT"
 
 cd /path/to/project
+# Pick one: run (terminal CLI) or vscode (VS Code workspace).
 "$KIT/kilo" run
 "$KIT/kilo" vscode
 ```
+
+On Windows, `kilo.cmd vscode` opens `kilo.code-workspace` automatically. On Linux and macOS, the `vscode` command prepares and syncs the workspace files; open `kilo.code-workspace` in VS Code afterward.
+
+## Interactive launcher menu
+
+Running the launcher with no arguments opens an interactive entry point, so you do not need to remember every subcommand.
+
+- **Linux and macOS:** run `kilo` with no arguments. The terminal UI opens. Double-clicking `Start-Kilo.command` asks for a project folder and then opens the same terminal UI in that folder.
+- **Windows:** double-click `Start-Kilo.vbs`, or run `kilo.cmd` with no arguments. Both open the GUI launcher. `kilo.cmd` also accepts the subcommands below for scripted use.
+
+The Linux/macOS terminal menu provides these numbered choices:
+
+| Choice | Action | Equivalent command |
+|---|---|---|
+| 1 | Launch the interactive OpenCode CLI; initialize the environment and sync the project first | `kilo run` |
+| 2 | Prepare the VS Code workspace and configuration | `kilo vscode` |
+| 3 | Create or refresh `.kilo-hybrid.md` for a remote build host or board | `kilo hybrid` |
+| 4 | Switch the active toolset between `core` and `full` | `kilo core` / `kilo full` |
+| 5 | Run environment and dependency checks | `kilo doctor` |
+| 6 | Remove generated templates and caches from the current project; personal data is preserved | `kilo clean` |
+| 0 | Exit the menu | - |
+
+The Windows GUI launcher provides:
+
+- A project-folder selector with recent-folder history and a **Browse** button.
+- An **Enable FULL Profile** checkbox for LLVM, Ghidra, jadx, and REA.
+- A **Hybrid Mode** checkbox with SSH host and remote-path fields for `.kilo-hybrid.md`.
+- **Start VS Code (Kilo Code)**, which applies the template and opens `kilo.code-workspace`.
+- **Launch OpenCode (CLI)**, which applies the template and opens a terminal running the CLI.
+- **Doctor**, which reports the active profile, user space, environment state, VS Code extension, and optional SSH reachability.
+- **Clean**, which removes generated project files while preserving `user/` and `.kilo-hybrid.md`.
+
+All of these actions are also available as subcommands: `run`, `vscode`, `hybrid [host] [path]`, `core`, `full`, `doctor`, and `clean`. `apply-hybrid` is an alias for `hybrid`.
+
+## Where to run commands: kit folder vs. project folder
+
+The launcher supports two working-directory contexts. Choose the one that matches the task.
+
+### Kit-level commands (global setup and diagnostics)
+
+Run these from the kit root directory (`kilo-kit/`) when you are setting up the kit, switching profiles, or checking the toolchain. These operations affect the shared environment and personal space, not a single project.
+
+Linux / macOS:
+
+```bash
+cd "$HOME/kilo-kit/kilo-kit"
+./kilo full                 # extract the full toolchain
+./kilo core                 # switch back to the core toolchain
+./kilo doctor               # verify the active profile and toolchain
+./kilo                      # open the interactive terminal menu
+```
+
+Windows:
+
+```powershell
+Set-Location C:\kilo-kit\kilo-kit
+.\kilo.cmd full             # extract the full toolchain
+.\kilo.cmd core             # switch back to the core toolchain
+.\kilo.cmd doctor           # verify the active profile and toolchain
+.\kilo.cmd                  # open the GUI launcher
+```
+
+`Start-Kilo.command` (macOS) and `Start-Kilo.vbs` (Windows) are double-clickable kit-level launchers. They prompt you to select a project folder and then hand off to the interactive menu.
+
+### Project-level commands (run from the target project)
+
+All project commands must be run from the project folder. That is how the launcher knows where to create `.kilo/`, `.kilo-cache/`, and `kilo.code-workspace`. Set the kit location once, then choose one primary workflow.
+
+#### Primary daily workflows: choose one
+
+Use **one** of these two options for normal work. They both refresh the project configuration automatically, so you do not need to run `sync` first.
+
+**Option A: Terminal CLI (`run`)**
+
+Starts the interactive OpenCode terminal CLI in the current project. It initializes the environment if needed, runs `sync`, and then opens the CLI.
+
+Linux / macOS:
+
+```bash
+KIT="$HOME/kilo-kit/kilo-kit"
+cd /path/to/project
+"$KIT/kilo" run
+```
+
+Windows:
+
+```powershell
+$Kit = "C:\kilo-kit\kilo-kit"
+Set-Location C:\path\to\project
+& "$Kit\kilo.cmd" run
+```
+
+**Option B: VS Code (`vscode`)**
+
+Prepares the VS Code workspace and configuration for the current project, then runs `sync`. On Windows it also opens `kilo.code-workspace` automatically. On Linux and macOS, open `kilo.code-workspace` in VS Code after the command finishes.
+
+Linux / macOS:
+
+```bash
+KIT="$HOME/kilo-kit/kilo-kit"
+cd /path/to/project
+"$KIT/kilo" vscode
+# Then open kilo.code-workspace in VS Code.
+```
+
+Windows:
+
+```powershell
+$Kit = "C:\kilo-kit\kilo-kit"
+Set-Location C:\path\to\project
+& "$Kit\kilo.cmd" vscode
+```
+
+#### Optional project setup and maintenance commands
+
+These commands are independent tools, not steps in a sequence.
+
+**`sync` - refresh project configuration without launching anything**
+
+`sync` wires the current project folder to your `kilo-kit` installation. It generates or updates:
+
+- `.kilo/kilo.jsonc` for VS Code and Kilo Code.
+- `.kilo-cache/opencode.json` for the OpenCode CLI.
+- `kilo.code-workspace` for VS Code.
+- `.kilo/rules/embedded-core.md`, `.kilo/rules/re-tools.md` (in the `full` profile), and `.kilo/rules/isolated-env.md`.
+
+It also merges `user/config.json` and `.kilo-hybrid.md` into the generated configuration. If the project is on WSL2 `/mnt/c`, NFS, or 9p, `sync` links `.kilo-cache` to `/tmp/$USER/kilo-cache-<hash>` so the environment stays on a native filesystem.
+
+`run` and `vscode` already run `sync` automatically. Run `sync` by itself only when you want to refresh the project configuration without starting the CLI or VS Code, such as after editing `user/config.json` or switching between `core` and `full`.
+
+Linux / macOS:
+
+```bash
+KIT="$HOME/kilo-kit/kilo-kit"
+cd /path/to/project
+"$KIT/_internal/kilo-tpl" sync
+```
+
+Windows:
+
+```powershell
+$Kit = "C:\kilo-kit\kilo-kit"
+Set-Location C:\path\to\project
+& "$Kit\_internal\kilo-tpl.ps1" sync
+```
+
+**`hybrid` - create remote build notes for this project**
+
+Creates a starter `.kilo-hybrid.md` in the project root. Use this file to describe remote SSH build servers, Linux boards, or Android devices. It is safe to commit, and the command never overwrites an existing file. After creating the file, `hybrid` also refreshes the project configuration with `sync`.
+
+Linux / macOS:
+
+```bash
+KIT="$HOME/kilo-kit/kilo-kit"
+cd /path/to/project
+"$KIT/kilo" hybrid
+```
+
+Windows:
+
+```powershell
+$Kit = "C:\kilo-kit\kilo-kit"
+Set-Location C:\path\to\project
+& "$Kit\kilo.cmd" hybrid
+```
+
+**`clean` - reset kit-generated files in this project**
+
+Deletes the files and caches generated by `kilo-kit` in the current project: `.kilo/`, `.kilo-cache/`, `kilo.code-workspace`, and any legacy root `opencode.json` or `.kilo-hybrid.env`. Your source code, `.kilo-hybrid.md`, and the shared personal space in `kilo-kit/user/` are left untouched.
+
+Linux / macOS:
+
+```bash
+KIT="$HOME/kilo-kit/kilo-kit"
+cd /path/to/project
+"$KIT/kilo" clean
+```
+
+Windows:
+
+```powershell
+$Kit = "C:\kilo-kit\kilo-kit"
+Set-Location C:\path\to\project
+& "$Kit\kilo.cmd" clean
+```
+
+Do not run `run`, `vscode`, `hybrid`, `sync`, and `clean` one after another. Choose `run` or `vscode` for daily work, and run `sync`, `hybrid`, or `clean` only when you specifically need that maintenance action.
 
 ### WSL2 / NFS cross-filesystem note
 
@@ -196,7 +386,29 @@ API keys, custom `config.json`, private MCP servers, and native login state in `
 
 ## VS Code and MCP servers
 
-Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open **Agent Behaviour -> MCP Servers**.
+`kilo-kit` supports two independent interfaces. They share the same project configuration and toolchain, but you do not need to run both.
+
+### Interface 1: OpenCode CLI
+
+The bundled OpenCode CLI is `_internal/bin/<platform>/opencode` (v2.4.3). It is the terminal AI coding agent and reads `.kilo-cache/opencode.json`.
+
+- **Standard command:** `kilo run` (Linux/macOS) or `kilo.cmd run` (Windows). This initializes the environment if needed, runs `sync`, and then starts an interactive OpenCode session in the current project.
+- **Direct wrapper:** `_internal/oc` (Linux/macOS) or `_internal\oc.ps1` (Windows) passes arguments straight through to the upstream `opencode` binary. Use it for upstream subcommands such as `oc mcp list`. The wrapper still imports `user/.env`, isolates XDG state, and runs `sync` before calling OpenCode.
+
+### Interface 2: VS Code Kilo Code extension
+
+The Kilo Code extension is installed separately in VS Code, or on the Remote-SSH host when you work remotely. It is not bundled in `kilo-kit`. The kit supplies the project configuration (`.kilo/kilo.jsonc`), the automatically loaded rules (`.kilo/rules/`), and the isolated environment and toolchain paths through `kilo.code-workspace`.
+
+### Using VS Code Kilo Code only (without the CLI)
+
+1. Confirm the kit environment and active profile with `kilo doctor` (Linux/macOS) or `kilo.cmd doctor` (Windows). Then confirm that **Kilo Code** is installed in VS Code's Extensions view. The Windows GUI launcher's **Doctor** button also reports whether the Kilo Code extension is present.
+2. Run `kilo.cmd vscode` in the target project on Windows; it syncs the project and opens VS Code automatically. On Linux/macOS, run `kilo vscode` inside the project, then open the workspace in the next step. On Windows, you can also use `Start-Kilo.vbs`, select the project, and click **Start VS Code (Kilo Code)**.
+3. Open **`kilo.code-workspace`**, not the bare project folder. Use `code kilo.code-workspace` or **File -> Open Workspace from File...**. The workspace file gives the integrated terminal and Kilo Code the isolated `PATH`, `JAVA_HOME`, `GHIDRA_INSTALL_DIR` (full profile), and `JADX_OPTS` values.
+4. Open the Kilo Code sidebar and start working. No terminal CLI is required.
+
+Environment variables are handled differently in the two interfaces. `user/.env` is imported automatically when you launch through `kilo run` or `oc`. VS Code inherits environment variables from the shell or desktop session that launched it; for provider keys, either start VS Code from a shell with those variables set, or configure providers in `user/config.json` or the Kilo Code UI.
+
+The remaining details in this section apply to both interfaces. Open **Agent Behaviour -> MCP Servers** in VS Code, or use `oc /mcp` in the CLI.
 
 - `cbm` is enabled by default. It stores its index under `.kilo-cache/cbm`. On POSIX the daemon socket directory is kept outside the project to stay under the 103-byte `AF_UNIX` limit: Linux uses `$XDG_RUNTIME_DIR/kc/<hash8>` when available, otherwise `/tmp/kc-<uid>/<hash8>`; macOS always uses `/tmp/kc-<uid>/<hash8>`. Windows keeps `.kilo-cache/cbm-rt`.
 - `rea` is disabled by default (`"enabled": false`) to preserve the model context window. Enable it only for deep Ghidra/JDK 25 work from `oc` `/mcp` or with `{"mcp": {"rea": {"enabled": true}}}` in `user/config.json`, then disable it again.
@@ -212,6 +424,38 @@ Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open 
 |---|---|---|
 | `core` | Embedded C/C++, code review, document conversion | `ripgrep`, `fd-find`, `jq` (Windows: `gojq`), `ast-grep`, `cppcheck`, `poppler`, `pandoc`, Python 3.11, `pandas`, `openpyxl`, `python-docx`, `python-pptx`, `pyserial`, `markitdown` with `docx/pdf/pptx/xlsx` extras |
 | `full` | Reverse engineering, decompilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `pyelftools`, `capstone`, `binwalk` and `dtc` (Linux/macOS), Ghidra, `jadx` 1.5.7, and `rea-agents` |
+
+### Switching profiles (`core` vs `full`)
+
+Switch profiles with a single command:
+
+```powershell
+# Windows
+kilo.cmd full
+kilo.cmd core
+```
+
+```bash
+# Linux / macOS
+kilo full
+kilo core
+```
+
+You can also switch from the launcher menu: choose option **4** in the Linux/macOS terminal menu, or enable the **Enable FULL Profile** checkbox in the Windows GUI launcher and start a project. The active profile is recorded in `_internal/.active-profile`.
+
+Profile switching is idempotent. If the requested environment is already extracted, the launcher reuses it; otherwise it replaces only `_internal/env` and preserves `user/` (API keys, `config.json`, and login state). Switching to `full` extracts the reverse-engineering and compilation toolchain, including Ghidra, `jadx`, `clang`, `llvm-tools`, Node.js, OpenJDK, and REA, so the first switch can take noticeably longer and use more disk space. Switching back to `core` extracts the smaller environment.
+
+Confirm the active profile at any time:
+
+```powershell
+kilo.cmd doctor
+```
+
+```bash
+kilo doctor
+```
+
+The tool reports the active profile, user directory, environment readiness, bundled `clang`, and MCP paths.
 
 The bundled `clang` supports `-fsyntax-only`, `-E`, and native or cross-target `-c`/`-S` output. The resulting `.o`/`.s` files can be inspected with `llvm-objdump` and Ghidra. On Windows, linking a full `.exe` is optional; `-c` is sufficient for isolated ABI and structure-offset checks.
 
@@ -251,39 +495,7 @@ The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple S
 - **`adb` is missing.** It is not shipped in the kit. Install Android platform-tools from your system SDK and ensure `adb` is on `PATH`; Xilinx/SoC vendor tools that bundle their own ADB also work.
 - **`jadx` fails with a memory error.** Set `JADX_OPTS` explicitly, for example `JADX_OPTS="-Xmx8g"` on a large APK. The default is `-Xmx4g`.
 - **A license or MKL check fails during a build.** Inspect the reported archive and run `python scripts/verify_licenses.py` directly; release builds intentionally refuse to continue until the record or missing text is fixed.
-- **The checksum does not match.** Re-download the artifact and compare against `dist/SHA256SUMS.txt`; for Windows, confirm that both split parts came from the same release.
-
-## Release artifact sizes
-
-Sizes are from the verified local build. Minor differences are expected between packaging tools.
-
-| Artifact | Bytes | Size |
-|---|---:|---:|
-| `kilo-kit/packs/kilo-core-win-64.ps1` | 301,701,528 | 287.72 MiB |
-| `kilo-kit/packs/kilo-core-linux-64.sh` | 341,558,917 | 325.74 MiB |
-| `kilo-kit/packs/kilo-core-osx-arm64.sh` | 275,657,101 | 262.89 MiB |
-| `kilo-kit/packs/kilo-full-win-64.ps1` | 1,312,958,872 | 1,252.14 MiB (1.22 GiB) |
-| `kilo-kit/packs/kilo-full-linux-64.sh` | 819,456,985 | 781.50 MiB |
-| `kilo-kit/packs/kilo-full-osx-arm64.sh` | 680,314,593 | 648.80 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,181,736,338 | 2.03 GiB (2,080.66 MiB) |
-| `dist/kilo-kit-linux-64.zip` | 1,775,657,339 | 1.65 GiB (1,693.40 MiB) |
-| `dist/kilo-kit-osx-arm64.zip` | 1,663,689,105 | 1.55 GiB (1,586.62 MiB) |
-| `dist/kilo-kit-vendor-assets.zip` | 1,450,209,997 | 1.35 GiB (1,383.03 MiB) |
-| `dist/kilo-kit-win-64.zip.001` | 1,992,294,400 | 1,900.00 MiB |
-| `dist/kilo-kit-win-64.zip.002` | 189,441,938 | 180.66 MiB |
-
-SHA-256 checksums for the current verified build:
-
-```text
-4e0a8e7cfbbe97ce15afd023c2fe074de3665d2def8e1b20cedbace63c919931  kilo-kit-win-64.zip
-fddbb0525300f47f4b90474200960b8feb340047621529cc9455ecca8384a027  kilo-kit-linux-64.zip
-71dbab1ab66f3b91860a2e0f7c9f22154ec4f1252a66333cfc0d352652002563  kilo-kit-osx-arm64.zip
-ecd5f7d04edd3ae34a4463ecff1bb0af7ea5c3782dd0c10142c9c223c9c64bd6  kilo-kit-vendor-assets.zip
-cf73466fe5268e7f0a188b349ed0be2c729c68d92d9578c7264f01c70d1d911f  kilo-kit-win-64.zip.001
-f49ff62da55cd0b65a28575ff232b02c74f901ee0f14d5fa5c5325221df867e7  kilo-kit-win-64.zip.002
-```
-
-These values must match `dist/SHA256SUMS.txt`. The `.001` and `.002` files are transport parts for the 2.03 GiB Windows archive; the complete `kilo-kit-win-64.zip` is also published for direct use.
+- **The checksum does not match.** Re-download the artifact and compare it with the `SHA256SUMS.txt` file attached to the GitHub Release; for Windows, confirm that both split parts came from the same release.
 
 ## Managing project files
 
@@ -309,11 +521,7 @@ apt-get download zip && dpkg-deb -x zip_*.deb root
 export PATH="$HOME/.local/zip-local/root/usr/bin:$PATH"
 ```
 
-Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, `kilo-kit/THIRD_PARTY_NOTICES.md`, and `kilo-kit/SOURCE_OFFER.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive:
-
-```text
-SHA256: ECD5F7D04EDD3AE34A4463ECFF1BB0AF7EA5C3782DD0C10142C9C223C9C64BD6
-```
+Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, `kilo-kit/THIRD_PARTY_NOTICES.md`, and `kilo-kit/SOURCE_OFFER.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive against the `SHA256SUMS.txt` file attached to the GitHub Release.
 
 The build scripts stop with a clear error if either directory is missing.
 
@@ -343,25 +551,6 @@ cp -f pixi.lock kilo-kit/licenses/pixi.lock
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository layout, upgrade checkpoints, adding new tools or MCP servers, and the full pre-release verification checklist.
-
-## Roadmap
-
-- **v1.0.0** (shipped): offline `core`/`full` packs, three native platforms, project template, VS Code workspace, hybrid remote workspace.
-- **v1.1.0** (complete):
-  - One cross-platform engine, `kilo-kit/scripts/tpl_core.py`, with `sync` and `hybrid` subcommands; `kilo-tpl` and `kilo-tpl.ps1` are thin forwarders.
-  - Single personal space at `kilo-kit/user/` (override with `KILO_USER_DIR`) for `.env`, `config.json`, and native `data/`.
-  - Automatic, idempotent sync before every `kilo`/`oc` launch; no manual `apply` needed.
-  - Generic `KEY=VALUE` environment passthrough with no vendor allow-list, host variables always winning.
-  - Plain-Markdown hybrid notes in `.kilo-hybrid.md`, mounted into both generated configs.
-  - Compilation-database fallback and remote-binary pull rules in the shipped rule set.
-  - User templates, `user/` excluded from Git and from all release archives.
-- **v1.1.1** (complete):
-  - Deep Merge for `user/config.json` MCP overrides; incomplete MCP entries warn and are skipped.
-  - `.kilo/kilo.jsonc` no longer duplicates auto-loaded rule paths; OpenCode keeps them.
-  - 300000 ms MCP timeouts and `REA_GHIDRA_STARTUP_TIMEOUT_MS=120000`; `rea` stays disabled by default.
-  - NFS/9p projects link `.kilo-cache` to `/tmp/$USER`; Unix entry points reject 9p/NFS/SMB kits (not arbitrary `/mnt/*` paths) with a clear message.
-  - `re-tools.md` uses `rea_*` tool names with a tiered llvm/rea workflow and conditional retry circuit breaker.
-- **Next**: evaluate per-project remote artifact caching and additional rule packs.
 
 ## Licensing and source offer
 

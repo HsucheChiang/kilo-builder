@@ -171,5 +171,8 @@ foreach ($plat in @(
 
 Remove-Item -Force $PosixZipScript -ErrorAction SilentlyContinue
 
+& $PythonExe @PythonArgs "$BaseDir\scripts\write_sha256sums.py" (Join-Path $BaseDir "dist")
+if ($LASTEXITCODE -ne 0) { throw "SHA256SUMS generation failed" }
+
 Write-Host "`n=== Release Archives ===" -ForegroundColor Green
 Get-ChildItem (Join-Path $BaseDir "dist\*.zip") | Select-Object Name, @{Name="Size(GB)";Expression={[math]::Round($_.Length / 1GB, 2)}}

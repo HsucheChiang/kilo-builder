@@ -129,6 +129,8 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
     echo "[OK] Created $ZIP_OUT"
 done
 
+"$PYTHON_BIN" "$BASE_DIR/scripts/write_sha256sums.py" "$BASE_DIR/dist"
+
 echo ""
 echo "=== Release Archives ==="
 ls -lh "$BASE_DIR/dist/"*.zip

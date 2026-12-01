@@ -70,7 +70,8 @@ Commands
           jadx, and REA).
   core    Switch to the core profile (smaller environment without RE tools).
   run     Sync the template and launch the upstream OpenCode CLI v2.4.3.
-  vscode  Sync the template and open kilo.code-workspace in VS Code.
+  vscode  Prepare the VS Code workspace and configuration. On Windows this
+          opens kilo.code-workspace automatically; on Unix, open it in VS Code.
   hybrid  Create .kilo-hybrid.md (plain-Markdown remote host/board notes),
           then sync. Existing notes are never overwritten.
   clean   Remove generated project files and caches. user/ and
@@ -78,6 +79,181 @@ Commands
 
   Low-level sync is also available: _internal/kilo-tpl sync (or
   _internal\kilo-tpl.ps1 sync). "apply" is kept as an alias.
+
+Interactive launcher menu
+-------------------------
+Run the launcher without arguments to open an interactive menu.
+
+Linux / macOS:
+  Run "kilo" with no arguments. The terminal UI opens. Double-clicking
+  Start-Kilo.command asks for a project folder and opens the same terminal UI.
+
+  [1] Launch the interactive OpenCode CLI (initialize + sync first)
+  [2] Prepare the VS Code workspace and configuration
+  [3] Create or refresh .kilo-hybrid.md
+  [4] Switch the toolset between CORE and FULL
+  [5] Run Doctor
+  [6] Clean generated files from the current project
+  [0] Exit
+
+Windows:
+  Double-click Start-Kilo.vbs, or run kilo.cmd with no arguments, to open the
+  GUI launcher. It provides a project-folder selector with recent history,
+  an Enable FULL Profile checkbox, Hybrid Mode fields for SSH host and remote
+  path, and buttons for Start VS Code (Kilo Code), Launch OpenCode (CLI),
+  Doctor, and Clean. Closing the window exits the launcher.
+
+  Every action is also available as a subcommand: run, vscode,
+  hybrid [host] [path], core, full, doctor, and clean. apply-hybrid is an
+  alias for hybrid.
+
+Switching profiles (core vs full)
+---------------------------------
+Use the launcher menu or a direct command:
+
+  Windows:
+    kilo.cmd full
+    kilo.cmd core
+
+  Linux / macOS:
+    kilo full
+    kilo core
+
+Switch profiles from the Linux/macOS menu with option [4], or from the
+Windows GUI by toggling Enable FULL Profile before starting a project. The
+active profile is stored in _internal/.active-profile.
+
+Switching is idempotent. The launcher reuses an already extracted environment
+and replaces only _internal/env when the requested profile differs. Personal
+data under user/ (API keys, config.json, and login state) is always preserved.
+The first switch to full extracts Ghidra, jadx, clang, llvm-tools, Node.js,
+OpenJDK, and REA, so it takes longer and uses more disk space. Switching back
+to core extracts the smaller environment.
+
+Confirm the active profile with "kilo doctor" (Linux/macOS) or
+"kilo.cmd doctor" (Windows).
+
+Where to run commands
+---------------------
+Use the kit root for global setup and project folders for project work.
+
+Kit-level setup and diagnostics:
+
+  Linux / macOS:
+    cd "$HOME/kilo-kit/kilo-kit"
+    ./kilo full
+    ./kilo core
+    ./kilo doctor
+    ./kilo                 # interactive terminal menu
+
+  Windows:
+    Set-Location C:\kilo-kit\kilo-kit
+    .\kilo.cmd full
+    .\kilo.cmd core
+    .\kilo.cmd doctor
+    .\kilo.cmd             # GUI launcher
+
+  Start-Kilo.command and Start-Kilo.vbs are double-clickable kit-level
+  launchers; they prompt for a project folder and then open the menu.
+
+Project-level commands (run from the target project)
+----------------------------------------------------
+All project commands must run from the project folder. That is how the
+launcher knows where to create .kilo/, .kilo-cache/, and kilo.code-workspace.
+Set KIT once, then choose one primary workflow.
+
+Primary daily workflows: choose one
+
+  Option A - Terminal CLI (run):
+    Starts the interactive OpenCode CLI in the current project. It initializes
+    the environment if needed, runs sync, and then opens the CLI.
+
+    Linux / macOS:
+      KIT="$HOME/kilo-kit/kilo-kit"
+      cd /path/to/project
+      "$KIT/kilo" run
+
+    Windows:
+      $Kit = "C:\kilo-kit\kilo-kit"
+      Set-Location C:\path\to\project
+      & "$Kit\kilo.cmd" run
+
+  Option B - VS Code (vscode):
+    Prepares the VS Code workspace and configuration, then runs sync. Windows
+    also opens kilo.code-workspace automatically. On Linux and macOS, open
+    kilo.code-workspace in VS Code after the command finishes.
+
+    Linux / macOS:
+      KIT="$HOME/kilo-kit/kilo-kit"
+      cd /path/to/project
+      "$KIT/kilo" vscode
+      # Then open kilo.code-workspace in VS Code.
+
+    Windows:
+      $Kit = "C:\kilo-kit\kilo-kit"
+      Set-Location C:\path\to\project
+      & "$Kit\kilo.cmd" vscode
+
+Optional project setup and maintenance commands
+
+  These are independent tools, not steps in a sequence.
+
+  sync - refresh project configuration without launching anything
+    sync connects the current project folder to your kilo-kit installation. It
+    generates or updates .kilo/kilo.jsonc for VS Code, .kilo-cache/opencode.json
+    for the OpenCode CLI, kilo.code-workspace, and .kilo/rules/ with
+    embedded-core.md, re-tools.md (in the full profile), and isolated-env.md.
+    It also merges user/config.json and .kilo-hybrid.md into the generated
+    configuration. On WSL2 /mnt/c, NFS, or 9p projects, it links .kilo-cache to
+    /tmp/$USER/kilo-cache-<hash> so the cache stays on a native filesystem.
+
+    run and vscode already run sync automatically. Run sync by itself only when
+    you want to refresh project configuration without starting the CLI or VS
+    Code, such as after editing user/config.json or switching profiles.
+
+    Linux / macOS:
+      KIT="$HOME/kilo-kit/kilo-kit"
+      cd /path/to/project
+      "$KIT/_internal/kilo-tpl" sync
+
+    Windows:
+      $Kit = "C:\kilo-kit\kilo-kit"
+      Set-Location C:\path\to\project
+      & "$Kit\_internal\kilo-tpl.ps1" sync
+
+  hybrid - create remote build notes for this project
+    Creates a starter .kilo-hybrid.md in the project root for documenting
+    remote SSH build servers, Linux boards, or Android devices. It is safe to
+    commit, never overwrites an existing file, and then runs sync.
+
+    Linux / macOS:
+      KIT="$HOME/kilo-kit/kilo-kit"
+      cd /path/to/project
+      "$KIT/kilo" hybrid
+
+    Windows:
+      $Kit = "C:\kilo-kit\kilo-kit"
+      Set-Location C:\path\to\project
+      & "$Kit\kilo.cmd" hybrid
+
+  clean - reset kit-generated files in this project
+    Deletes .kilo/, .kilo-cache/, kilo.code-workspace, .kilo-hybrid.env, and any legacy root
+    opencode.json from the current project. Source code, .kilo-hybrid.md, and
+    the shared personal space in kilo-kit/user/ are left untouched.
+
+    Linux / macOS:
+      KIT="$HOME/kilo-kit/kilo-kit"
+      cd /path/to/project
+      "$KIT/kilo" clean
+
+    Windows:
+      $Kit = "C:\kilo-kit\kilo-kit"
+      Set-Location C:\path\to\project
+      & "$Kit\kilo.cmd" clean
+
+  Do not run run, vscode, hybrid, sync, and clean one after another. Choose
+  run or vscode for daily work, and use sync, hybrid, or clean only for the
+  specific maintenance task you need.
 
 Toolchain reference
 -------------------
@@ -105,6 +281,51 @@ Hybrid mode
   Android boards (SSH/ADB). Pull remote .ko/.so/firmware into
   .kilo-cache/remote/ before local rea/llvm-* analysis. ADB is not bundled;
   use a system Android SDK installation when you need it.
+
+OpenCode CLI and VS Code
+------------------------
+kilo-kit supports two independent interfaces. They share project configuration
+and toolchain paths, but you do not need to run both.
+
+OpenCode CLI:
+  The bundled terminal agent is _internal/bin/<platform>/opencode (v2.4.3).
+  It reads .kilo-cache/opencode.json.
+
+  kilo run (Linux/macOS) or kilo.cmd run (Windows) is the standard command. It
+  initializes the environment if needed, runs sync, and starts an interactive
+  CLI session.
+
+  _internal/oc (Linux/macOS) or _internal\oc.ps1 (Windows) is the direct
+  pass-through wrapper for upstream subcommands such as "oc mcp list". It still
+  imports user/.env, isolates XDG state, and runs sync.
+
+VS Code Kilo Code extension:
+  Install the extension separately in VS Code, or on the Remote-SSH host. The
+  kit supplies .kilo/kilo.jsonc, .kilo/rules/, and kilo.code-workspace; it does
+  not bundle the extension.
+
+Using VS Code Kilo Code only (without the CLI):
+
+  1. Run kilo doctor (Linux/macOS) or kilo.cmd doctor (Windows) to confirm the
+     kit environment and profile. Then confirm Kilo Code in VS Code's
+     Extensions view. The Windows GUI launcher's Doctor button also reports
+     whether the extension is installed.
+
+  2. In the target project, run kilo.cmd vscode on Windows (it syncs and opens
+     VS Code automatically) or kilo vscode on Linux/macOS. On Windows you can
+     also use Start-Kilo.vbs, select the project, and click Start VS Code.
+
+  3. Open kilo.code-workspace, not the bare project folder. Use
+     "code kilo.code-workspace" or File -> Open Workspace from File. The
+     workspace gives the integrated terminal and Kilo Code the isolated PATH,
+     JAVA_HOME, GHIDRA_INSTALL_DIR (full profile), and JADX_OPTS values.
+
+  4. Open the Kilo Code sidebar and start working. No terminal CLI is needed.
+
+  user/.env is imported automatically by kilo run and oc. VS Code inherits
+  environment variables from the shell or desktop session that launched it; set
+  provider keys there, or configure providers in user/config.json or the Kilo
+  Code UI.
 
 MCP servers
 -----------
@@ -143,8 +364,8 @@ Ghidra
 Troubleshooting
 ---------------
   Windows extraction fails:
-    Join .001 and .002 first, verify the byte count and SHA-256 in
-    SHA256SUMS.txt, then extract with tar.exe, Expand-Archive, or 7-Zip.
+    Join .001 and .002 first, verify the result against SHA256SUMS.txt, then
+    extract with tar.exe, Expand-Archive, or 7-Zip.
   macOS quarantine:
     Run: xattr -dr com.apple.quarantine ~/kilo-kit/kilo-kit
   jq not found on Windows:
