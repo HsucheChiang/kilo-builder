@@ -19,6 +19,20 @@ if ! command -v zip >/dev/null 2>&1; then
     exit 1
 fi
 
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    PYTHON_BIN="python"
+fi
+if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
+    echo "[ERROR] Python 3 is required for license verification." >&2
+    exit 1
+fi
+"$PYTHON_BIN" "$BASE_DIR/scripts/verify_licenses.py"
+if [ "$?" -ne 0 ]; then
+    echo "[ERROR] License verification failed; refusing to build release archives." >&2
+    exit 1
+fi
+
 mkdir -p "$BASE_DIR/dist"
 trap 'rm -rf "$BASE_DIR"/dist/stage-*' EXIT
 
@@ -49,7 +63,7 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
 
     cp -f "$BASE_DIR"/kilo-kit/*.sh "$BASE_DIR"/kilo-kit/*.ps1 \
           "$BASE_DIR/kilo-kit/kilo-tpl" "$BASE_DIR/kilo-kit/oc" \
-          "$BASE_DIR/kilo-kit/THIRD_PARTY_NOTICES.md" "$INT_STAGE/"
+          "$BASE_DIR/kilo-kit/THIRD_PARTY_NOTICES.md" "$BASE_DIR/kilo-kit/SOURCE_OFFER.md" "$INT_STAGE/"
     cp -R "$BASE_DIR/kilo-kit/scripts" "$INT_STAGE/scripts"
     cp -R "$BASE_DIR/kilo-kit/licenses" "$BASE_DIR/kilo-kit/rules" "$INT_STAGE/"
     cp -R "$BASE_DIR/kilo-kit/templates" "$ROOT_STAGE/templates"

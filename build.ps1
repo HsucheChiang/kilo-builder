@@ -39,6 +39,11 @@ if ($null -eq $PythonExe) {
     throw "Python 3 is required to build release zips with POSIX permissions. Install Python 3 and ensure 'python', 'python3', or 'py' is on PATH."
 }
 
+& $PythonExe @PythonArgs "$BaseDir\scripts\verify_licenses.py"
+if ($LASTEXITCODE -ne 0) {
+    throw "License verification failed; refusing to build release archives."
+}
+
 $PosixZipScript = Join-Path $env:TEMP "kilo-build-posix-zip.py"
 $PosixZipSource = @'
 import os
@@ -135,7 +140,7 @@ foreach ($plat in @(
         Copy-Item -Force "$LauncherDir\kilo" "$rootStage\"
     }
 
-    Copy-Item -Force "$BaseDir\kilo-kit\*.sh", "$BaseDir\kilo-kit\*.ps1", "$BaseDir\kilo-kit\kilo-tpl", "$BaseDir\kilo-kit\oc", "$BaseDir\kilo-kit\THIRD_PARTY_NOTICES.md" "$intStage\"
+    Copy-Item -Force "$BaseDir\kilo-kit\*.sh", "$BaseDir\kilo-kit\*.ps1", "$BaseDir\kilo-kit\kilo-tpl", "$BaseDir\kilo-kit\oc", "$BaseDir\kilo-kit\THIRD_PARTY_NOTICES.md", "$BaseDir\kilo-kit\SOURCE_OFFER.md" "$intStage\"
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\scripts" "$intStage\scripts"
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\licenses", "$BaseDir\kilo-kit\rules" "$intStage\"
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\templates" "$rootStage\templates"

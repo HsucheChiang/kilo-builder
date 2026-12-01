@@ -152,7 +152,7 @@ Open `kilo.code-workspace` after a sync, or use `kilo vscode`. In VS Code, open 
 - Fatal `rea` errors (`"retryable": false`, `target_format_unsupported`, `capability_unavailable`, `provider_unavailable`, timeout) are never retried; fall back to `llvm-tools` or report the environment limit. Only parameter/state mistakes may be fixed and retried once.
 - On Windows, local `rea` Ghidra supports native PE and DOS MZ binaries. To decompile Linux/Android ELF (`.so`/`.o`) binaries, run `rea` on Linux or describe the remote host in `.kilo-hybrid.md`; on native Windows use `llvm-tools` instead.
 - Cold-start note: the first `rea_binary_session` call can report `runtime_unavailable` while the 5 s Java probe warms up. The template sets `REA_GHIDRA_STARTUP_TIMEOUT_MS=120000` and a 300000 ms MCP timeout; warm runs finish in under a second.
-- The upstream OpenCode CLI reads `.kilo-cache/opencode.json`; do not create a project-root `opencode.json`.
+- The upstream OpenCode CLI v2.4.3 reads `.kilo-cache/opencode.json`; do not create a project-root `opencode.json`.
 
 ## Profiles
 
@@ -173,16 +173,18 @@ Sizes are from the verified local build. Minor differences are expected between 
 
 | Artifact | Bytes | Size |
 |---|---:|---:|
-| `kilo-kit/packs/kilo-core-win-64.ps1` | 456,131,648 | 435.00 MiB |
+| `kilo-kit/packs/kilo-core-win-64.ps1` | 301,701,528 | 287.72 MiB |
 | `kilo-kit/packs/kilo-core-linux-64.sh` | 341,558,917 | 325.74 MiB |
 | `kilo-kit/packs/kilo-core-osx-arm64.sh` | 275,657,101 | 262.89 MiB |
-| `kilo-kit/packs/kilo-full-win-64.ps1` | 1,466,928,192 | 1,398.97 MiB (1.37 GiB) |
+| `kilo-kit/packs/kilo-full-win-64.ps1` | 1,312,958,872 | 1,252.14 MiB (1.22 GiB) |
 | `kilo-kit/packs/kilo-full-linux-64.sh` | 819,456,985 | 781.50 MiB |
 | `kilo-kit/packs/kilo-full-osx-arm64.sh` | 680,314,593 | 648.80 MiB |
-| `dist/kilo-kit-win-64.zip` | 2,363,060,361 | 2.20 GiB (2,253.59 MiB) |
-| `dist/kilo-kit-linux-64.zip` | 1,725,064,367 | 1.61 GiB (1,645.15 MiB) |
-| `dist/kilo-kit-osx-arm64.zip` | 1,613,173,874 | 1.50 GiB (1,538.44 MiB) |
-| `dist/kilo-kit-vendor-assets.zip` | 1,297,158,871 | 1.21 GiB (1,237.07 MiB) |
+| `dist/kilo-kit-win-64.zip` | 2,181,734,842 | 2.03 GiB (2,080.66 MiB) |
+| `dist/kilo-kit-linux-64.zip` | 1,775,655,843 | 1.65 GiB (1,693.40 MiB) |
+| `dist/kilo-kit-osx-arm64.zip` | 1,663,687,609 | 1.55 GiB (1,586.62 MiB) |
+| `dist/kilo-kit-vendor-assets.zip` | 1,450,210,020 | 1.35 GiB (1,383.03 MiB) |
+| `dist/kilo-kit-win-64.zip.001` | 1,992,294,400 | 1,900.00 MiB |
+| `dist/kilo-kit-win-64.zip.002` | 189,440,442 | 180.66 MiB |
 
 ## Managing project files
 
@@ -211,7 +213,7 @@ export PATH="$HOME/.local/zip-local/root/usr/bin:$PATH"
 Before building, download `kilo-kit-vendor-assets.zip` from the GitHub Releases page and extract it to the repository root. This restores `kilo-kit/bin/`, `kilo-kit/opt/`, `kilo-kit/licenses/`, and `kilo-kit/THIRD_PARTY_NOTICES.md`, which are intentionally excluded from Git. `kilo-kit/packs/` ships inside the platform bundles. Verify the archive:
 
 ```text
-SHA256: CFD714B9C9EC421B060DD470733E83C9772D356CF1E59313564DB3788C9EB3FB
+SHA256: 6470F233F21C01BC181F75605D275B57FB8775204B6464D58EF6C997AA2C42B3
 ```
 
 The build scripts stop with a clear error if either directory is missing.
@@ -264,4 +266,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the repository layout, upgrade checkp
 
 ## License
 
-The build scripts, launchers, and configuration templates in `kilo-builder` are licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Third-party open-source binaries and packages bundled in `kilo-kit` remain governed by their respective upstream licenses as detailed in `kilo-kit/THIRD_PARTY_NOTICES.md`.
+The build scripts, launchers, and configuration templates in `kilo-builder` are licensed under the MIT License - see the [LICENSE](LICENSE) file for details. Third-party open-source binaries and packages bundled in `kilo-kit` remain governed by their respective upstream licenses. The Windows UCRT and Visual C++ runtime are Microsoft system runtime components and are covered by their own Microsoft license terms. See `kilo-kit/THIRD_PARTY_NOTICES.md`, `kilo-kit/SOURCE_OFFER.md`, `kilo-kit/licenses/pixi.lock`, and `kilo-kit/licenses/pypi-packages-manifest.txt` for the complete attribution and source-offer records. Intel MKL is not bundled; Windows BLAS/LAPACK use OpenBLAS.

@@ -35,8 +35,13 @@ jq = "*"
 
 # conda-forge does not publish jq for win-64; gojq is its jq-compatible
 # implementation. The kit exposes `jq` on POSIX and `gojq` on Windows.
+# Force the BSD-3-Clause OpenBLAS implementation so MKL and its proprietary
+# Intel Simplified Software License never enter the Windows environments.
 [target.win-64.dependencies]
 gojq = "*"
+openblas = "*"
+libblas = { version = "*", build = "*openblas" }
+liblapack = { version = "*", build = "*openblas" }
 
 # Optional: Reverse engineering module
 [feature.re.dependencies]

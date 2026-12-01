@@ -10,6 +10,7 @@ kilo-builder/
 |-- pixi.lock                     Resolved lockfile for linux-64, osx-arm64, win-64
 |-- build.ps1                     Windows packager and zip builder
 |-- build.sh                      Linux/macOS packager and zip builder
+|-- scripts/verify_licenses.py    Pack license and forbidden-MKL gate used by both builders
 |-- README.md                     Public project overview and quick start
 |-- CONTRIBUTING.md               This maintainer guide
 |-- LICENSE                       MIT License for the kilo-builder project
@@ -26,7 +27,8 @@ kilo-builder/
 |   |   |-- kilo                  Unix TUI and dispatcher: run/vscode/hybrid/core/full/doctor/clean
 |   |   |-- Start-Kilo.command    macOS double-click launcher
 |   |   `-- README.txt            End-user quick start packaged at the zip root
-|   |-- licenses/                 Third-party notices and pixi.lock snapshot
+|   |-- licenses/                 Third-party license texts, pixi.lock, and PyPI manifest
+|   |-- SOURCE_OFFER.md           GPL/LGPL/MPL/APSL source written offer
 |   |-- opt/
 |   |   |-- ghidra/               Ghidra distribution for the full profile
 |   |   |-- jadx/                 jadx 1.5.7 without JRE, plus LICENSE and NOTICE
@@ -65,12 +67,13 @@ kilo-builder/
    - Windows output uses `.ps1` and the `__END_HEADER__` / `__END_ARCHIVE__` markers.
    - Unix output uses `.sh` and the `@@END_HEADER@@` / `@@END_ARCHIVE@@` markers.
 4. Copy `pixi.lock` to `kilo-kit/licenses/pixi.lock`.
-5. `build.ps1` (Windows) or `build.sh` (Linux/macOS) stages `kilo-kit` into `dist/stage-<platform>/kilo-kit/` and creates the three release zips.
+5. `scripts/verify_licenses.py` checks the packs for forbidden MKL archives and requires a license record for every `.conda` and `.whl`.
+6. `build.ps1` (Windows) or `build.sh` (Linux/macOS) stages `kilo-kit` into `dist/stage-<platform>/kilo-kit/` and creates the three release zips.
 
 The `kilo-kit/bin` and `kilo-kit/opt` source trees are distributed as `kilo-kit-vendor-assets.zip` on the GitHub Releases page and are intentionally excluded from Git. Extract the archive to the repository root before building and verify:
 
 ```text
-SHA256: CFD714B9C9EC421B060DD470733E83C9772D356CF1E59313564DB3788C9EB3FB
+SHA256: 6470F233F21C01BC181F75605D275B57FB8775204B6464D58EF6C997AA2C42B3
 ```
 
 The build scripts stop with a clear error if either directory is missing.
@@ -78,7 +81,7 @@ The build scripts stop with a clear error if either directory is missing.
 Both build scripts copy the same logical payload:
 
 - Top-level launchers: `Start-Kilo.vbs` + `kilo.cmd` on Windows, `Start-Kilo.command` + `kilo` on macOS, `kilo` on Linux.
-- `_internal/` scripts (including `scripts/`), `licenses/`, `rules/`, `bin/<platform>/`, and the matching platform packs.
+- `_internal/` scripts (including `scripts/`), `licenses/`, `rules/`, `bin/<platform>/`, `THIRD_PARTY_NOTICES.md`, `SOURCE_OFFER.md`, and the matching platform packs.
 - `templates/` at the zip root, so users can copy `templates/user.env.example` and `templates/user-config.example.json` into `user/`.
 - `opt/ghidra`, `opt/jadx`, and `opt/rea` (created from `opt/rea-<platform>` with `.bin` directories stripped).
 - `remote-bin/codebase-memory-mcp` for non-Linux bundles.
@@ -87,7 +90,7 @@ Both scripts must **never** stage or package the personal space `kilo-kit/user/`
 
 - `build.ps1` removes staged `user/` directories and its zip walk skips any directory named `user`.
 - `build.sh` removes staged `user/` directories and passes `-x 'kilo-kit/user/*' -x 'kilo-kit/_internal/user/*'` to `zip`.
-- The same rule applies when refreshing `kilo-kit-vendor-assets.zip`: it is built from `kilo-kit/bin`, `kilo-kit/opt`, `kilo-kit/licenses`, and `kilo-kit/THIRD_PARTY_NOTICES.md` only and must never include `kilo-kit/user/`. `kilo-kit/packs` ships inside the platform bundles.
+- The same rule applies when refreshing `kilo-kit-vendor-assets.zip`: it is built from `kilo-kit/bin`, `kilo-kit/opt`, `kilo-kit/licenses`, `kilo-kit/THIRD_PARTY_NOTICES.md`, and `kilo-kit/SOURCE_OFFER.md` only and must never include `kilo-kit/user/`. `kilo-kit/packs` ships inside the platform bundles.
 
 Any change to which files are staged must be applied to both build scripts.
 
@@ -200,9 +203,9 @@ Use `pixi update <package>` for a targeted update or `pixi lock` after changing 
 ### Standalone prebuilt binaries
 
 1. Place the executable under `kilo-kit/bin/<platform>/`.
-2. Set executable permissions on Unix source files.
+2. Set executable permissions on Unix source files. The current OpenCode CLI is v2.4.3; update `README.md`, `CONTRIBUTING.md`, and `THIRD_PARTY_NOTICES.md` when the version changes.
 3. `build.ps1` writes POSIX modes for all zips; `build.sh` chmods staged `bin/<platform>/*` before zipping.
-4. Add the license to `kilo-kit/licenses/` and update `THIRD_PARTY_NOTICES.md`.
+4. Add the license to `kilo-kit/licenses/` and update `THIRD_PARTY_NOTICES.md`; regenerate `licenses/pypi-packages-manifest.txt` if PyPI dependencies change.
 5. If the binary needs shared libraries, place them beside the executable and update the launcher paths or the generated `isolated-env.md`.
 6. On macOS, clear the quarantine flag after copying new binaries. See the macOS quick start in `README.md`.
 
@@ -240,15 +243,19 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 ### Pack verification
 
 - List the six packs in `kilo-kit/packs/`.
+- Run `python scripts/verify_licenses.py`; it must pass with no `mkl` archives and no missing license records.
 - Decode the `full` packs and confirm `channel/<platform>/openjdk-25.*` is present and `openjdk-21` is absent.
 - Confirm bundled `clang` is present in the full environment.
 - Confirm the `markitdown` extras are present in the lockfile.
+- Confirm `licenses/pypi-packages-manifest.txt` lists every packed wheel.
 
 ### Zip structure and permissions
 
 - Confirm every zip entry uses `/`, never `\`.
 - Confirm **no** entry starts with `kilo-kit/user/` or `kilo-kit/_internal/user/`, and that no API key or login cache leaks into any archive.
 - Confirm every archive contains `templates/user.env.example`, `templates/user-config.example.json`, and `_internal/scripts/tpl_core.py`.
+- Confirm every archive contains `_internal/THIRD_PARTY_NOTICES.md` and `_internal/SOURCE_OFFER.md`.
+- Confirm the OpenCode CLI version is v2.4.3 and `_internal/bin/<platform>/opencode` (or `opencode.exe`) is present.
 - Confirm every archive contains `_internal/opt/jadx/bin/jadx`, `_internal/opt/jadx/LICENSE`, and `_internal/opt/jadx/NOTICE`.
 - For Linux and macOS zips, confirm `kilo`, `Start-Kilo.command`, `init.sh`, `kilo-tpl`, `oc`, `bin/<platform>/*`, `remote-bin/*`, `opt/jadx/bin/jadx*`, and `opt/ghidra/support/analyzeHeadless` have POSIX `+x`.
 - Confirm all Unix scripts are LF-only and BOM-free.
@@ -296,12 +303,14 @@ When adding a new payload component, update both `build.ps1` and `build.sh`:
 
 1. Update `pixi.toml` and run `pixi lock`.
 2. Rebuild the six packs with `pixi-pack`.
-3. Copy `pixi.lock` to `kilo-kit/licenses/pixi.lock`.
-4. Update `kilo-kit/launcher/README.txt` if the quick start changed.
-5. Run `build.ps1` or `build.sh`.
-6. Run the syntax, encoding, pack, zip, and runtime checks above.
-7. Refresh the artifact sizes in `README.md`.
-8. Confirm no release archive contains `kilo-kit/user/` or login state, and that `kilo-kit-vendor-assets.zip` was built without `kilo-kit/user/`.
-9. Confirm every release archive contains `_internal/opt/ghidra/Ghidra/Features/Decompiler/os/mac_arm_64/decompile` with size 3,324,216 and SHA-256 `01c029e6d546cae7fca04ea19977562cf0bf96a12889b9ede4f295dcd3cd5158`.
-10. Confirm every release archive contains `_internal/opt/jadx/bin/jadx`, `_internal/opt/jadx/LICENSE`, and `_internal/opt/jadx/NOTICE`, and that `kilo-kit-vendor-assets.zip` contains the same jadx tree with its license files.
-11. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).
+3. Copy `pixi.lock` to `kilo-kit/licenses/pixi.lock` and regenerate `kilo-kit/licenses/pypi-packages-manifest.txt`.
+4. Run `python scripts/verify_licenses.py`; do not release if it fails.
+5. Update `kilo-kit/launcher/README.txt` if the quick start changed.
+6. Run `build.ps1` or `build.sh`.
+7. Run the syntax, encoding, pack, zip, and runtime checks above.
+8. Refresh the artifact sizes in `README.md` and the vendor-assets SHA-256.
+9. Confirm no release archive contains `kilo-kit/user/` or login state, and that `kilo-kit-vendor-assets.zip` was built without `kilo-kit/user/`.
+10. Confirm every release archive contains `_internal/THIRD_PARTY_NOTICES.md`, `_internal/SOURCE_OFFER.md`, the OpenCode v2.4.3 binary, and the license texts for Microsoft, FreeType, SQLite, LIEF, markitdown, Magika, FlatBuffers, and cobble.
+11. Confirm every release archive contains `_internal/opt/ghidra/Ghidra/Features/Decompiler/os/mac_arm_64/decompile` with size 3,324,216 and SHA-256 `01c029e6d546cae7fca04ea19977562cf0bf96a12889b9ede4f295dcd3cd5158`.
+12. Confirm every release archive contains `_internal/opt/jadx/bin/jadx`, `_internal/opt/jadx/LICENSE`, and `_internal/opt/jadx/NOTICE`, and that `kilo-kit-vendor-assets.zip` contains the same jadx tree with its license files.
+13. Publish the four dist/*.zip files (the three platform bundles plus kilo-kit-vendor-assets.zip).

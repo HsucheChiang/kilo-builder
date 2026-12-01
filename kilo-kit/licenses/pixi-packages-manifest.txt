@@ -1,117 +1,113 @@
-Name                       Version                   Build                        Size  Kind   Source
-ast-grep                   0.51.3                    h0a879f1_0              13.62 MiB  conda  https://conda.anaconda.org/conda-forge
-beautifulsoup4             4.15.0                                           396.96 KiB  pypi   https://pypi.org/simple
-bzip2                      1.0.8                     h0ad9c76_10             54.61 KiB  conda  https://conda.anaconda.org/conda-forge
-ca-certificates            2026.11.20                h4c7d964_0             120.66 KiB  conda  https://conda.anaconda.org/conda-forge
-cairo                      1.18.6                    h26ed7c7_2               1.46 MiB  conda  https://conda.anaconda.org/conda-forge
-certifi                    2026.11.20                                       226.96 KiB  pypi   https://pypi.org/simple
-cffi                       2.1.1                                                        pypi   https://pypi.org/simple
-charset_normalizer         3.5.3                                            557.77 KiB  pypi   https://pypi.org/simple
-click                      8.5.1                                            439.30 KiB  pypi   https://pypi.org/simple
-cobble                     0.1.4                                                        pypi   https://pypi.org/simple
-cppcheck                   2.22.0                    py311he12220e_1          2.36 MiB  conda  https://conda.anaconda.org/conda-forge
-cryptography               50.0.2                                                       pypi   https://pypi.org/simple
-defusedxml                 0.7.1                                             67.04 KiB  pypi   https://pypi.org/simple
-et_xmlfile                 2.0.0                     pyhd8ed1ab_1            21.39 KiB  conda  https://conda.anaconda.org/conda-forge
-fd-find                    10.5.2                    h18a1a76_0               1.35 MiB  conda  https://conda.anaconda.org/conda-forge
-flatbuffers                25.12.19                                          85.93 KiB  pypi   https://pypi.org/simple
-font-ttf-dejavu-sans-mono  2.37                      hab24e00_0             388.06 KiB  conda  https://conda.anaconda.org/conda-forge
-font-ttf-inconsolata       3.000                     h77eed37_0              94.27 KiB  conda  https://conda.anaconda.org/conda-forge
-font-ttf-source-code-pro   2.038                     h77eed37_0             684.39 KiB  conda  https://conda.anaconda.org/conda-forge
-font-ttf-ubuntu            0.83                      h77eed37_4               1.54 MiB  conda  https://conda.anaconda.org/conda-forge
-fontconfig                 2.18.4                    hbf4c354_0             214.11 KiB  conda  https://conda.anaconda.org/conda-forge
-fonts-conda-ecosystem      1                         0                        3.58 KiB  conda  https://conda.anaconda.org/conda-forge
-fonts-conda-forge          1                         hc364b38_1               3.96 KiB  conda  https://conda.anaconda.org/conda-forge
-gojq                       0.12.20                   h11686cb_0               2.26 MiB  conda  https://conda.anaconda.org/conda-forge
-graphite2                  1.3.15                    h5112557_1              95.77 KiB  conda  https://conda.anaconda.org/conda-forge
-icu                        79.1                      h5112557_0              16.15 MiB  conda  https://conda.anaconda.org/conda-forge
-idna                       3.20                                             334.07 KiB  pypi   https://pypi.org/simple
-krb5                       1.22.2                    h719d79b_2             735.77 KiB  conda  https://conda.anaconda.org/conda-forge
-lcms2                      2.20                      hf2c6c5f_0             516.01 KiB  conda  https://conda.anaconda.org/conda-forge
-lerc                       4.3.0                     hd936e49_0             170.32 KiB  conda  https://conda.anaconda.org/conda-forge
-libblas                    3.11.0                    12_h8455456_mkl         65.46 KiB  conda  https://conda.anaconda.org/conda-forge
-libbrotlicommon            1.2.1                     hf02afa3_1              80.25 KiB  conda  https://conda.anaconda.org/conda-forge
-libbrotlidec               1.2.1                     h84f9c24_1              33.88 KiB  conda  https://conda.anaconda.org/conda-forge
-libcblas                   3.11.0                    12_h2a3cdd5_mkl         66.00 KiB  conda  https://conda.anaconda.org/conda-forge
-libcurl                    8.23.0                    hbbc124c_1             410.12 KiB  conda  https://conda.anaconda.org/conda-forge
-libdeflate                 1.26                      h1a1d4e4_0             153.85 KiB  conda  https://conda.anaconda.org/conda-forge
-libexpat                   2.11.0                    h5461014_0              74.34 KiB  conda  https://conda.anaconda.org/conda-forge
-libffi                     3.7.0                     h3d046cb_1              48.82 KiB  conda  https://conda.anaconda.org/conda-forge
-libfreetype                2.14.3                    h57928b3_2               8.54 KiB  conda  https://conda.anaconda.org/conda-forge
-libfreetype6               2.14.3                    hdbac1cb_2             332.41 KiB  conda  https://conda.anaconda.org/conda-forge
-libglib                    2.90.2                    h7c262e9_0               4.39 MiB  conda  https://conda.anaconda.org/conda-forge
-libharfbuzz                15.2.0                    h9acc90c_0               1.27 MiB  conda  https://conda.anaconda.org/conda-forge
-libhwloc                   2.15.0                    default_hae90fe0_1001    2.31 MiB  conda  https://conda.anaconda.org/conda-forge
-libiconv                   1.18                      hc1393d2_3             678.61 KiB  conda  https://conda.anaconda.org/conda-forge
-libintl                    0.22.5                    h5728263_4              94.40 KiB  conda  https://conda.anaconda.org/conda-forge
-libjpeg-turbo              3.2.1                     hfd05255_0             967.29 KiB  conda  https://conda.anaconda.org/conda-forge
-liblapack                  3.11.0                    12_hf9ab0e9_mkl         77.80 KiB  conda  https://conda.anaconda.org/conda-forge
-liblzma                    5.8.3                     hfd05255_1             103.33 KiB  conda  https://conda.anaconda.org/conda-forge
-libpng                     1.6.59                    hdc8cecf_0             376.72 KiB  conda  https://conda.anaconda.org/conda-forge
-libpsl                     0.23.1                    h4dcadd6_2              71.77 KiB  conda  https://conda.anaconda.org/conda-forge
-libpython                  3.11.18                   hfb4101e_0_cpython      48.01 KiB  conda  https://conda.anaconda.org/conda-forge
-libsqlite                  3.54.1                    hf5d6505_101             1.27 MiB  conda  https://conda.anaconda.org/conda-forge
-libssh2                    1.11.1                    h734d217_2             293.30 KiB  conda  https://conda.anaconda.org/conda-forge
-libtiff                    4.7.2                     hddd6eee_3             989.72 KiB  conda  https://conda.anaconda.org/conda-forge
-libwebp-base               1.6.0                     h4d5522a_1             272.35 KiB  conda  https://conda.anaconda.org/conda-forge
-libwinpthread              12.0.0.r688.g6b2176247.1  h57928b3_0              33.67 KiB  conda  https://conda.anaconda.org/conda-forge
-libxml2                    2.15.4                    hf08daa0_2              42.63 KiB  conda  https://conda.anaconda.org/conda-forge
-libxml2-16                 2.15.4                    hff74698_2             503.63 KiB  conda  https://conda.anaconda.org/conda-forge
-libxslt                    1.1.45                    ha5384fd_1             411.53 KiB  conda  https://conda.anaconda.org/conda-forge
-libzlib                    1.3.2                     hfd05255_3              57.16 KiB  conda  https://conda.anaconda.org/conda-forge
-llvm-openmp                23.1.6                    ha52be66_0             335.56 KiB  conda  https://conda.anaconda.org/conda-forge
-lxml                       6.1.3                     py311h6fa752a_2          1.34 MiB  conda  https://conda.anaconda.org/conda-forge
-magika                     1.0.3                                             26.50 MiB  pypi   https://pypi.org/simple
-mammoth                    1.13.0                                                       pypi   https://pypi.org/simple
-markdownify                1.2.4                                             48.25 KiB  pypi   https://pypi.org/simple
-markitdown                 0.1.9                                            267.99 KiB  pypi   https://pypi.org/simple
-mkl                        2026.2.1                  h5461014_12            112.42 MiB  conda  https://conda.anaconda.org/conda-forge
-numpy                      2.4.6                     py311h65cb7f3_0          7.45 MiB  conda  https://conda.anaconda.org/conda-forge
-onnxruntime                1.32.0                                            48.16 MiB  pypi   https://pypi.org/simple
-openjpeg                   2.5.4                     h90fa87c_2             268.55 KiB  conda  https://conda.anaconda.org/conda-forge
-openpyxl                   3.1.5                     py311h4d8bf61_5        479.28 KiB  conda  https://conda.anaconda.org/conda-forge
-openssl                    3.6.5                     hf411b9b_0               8.97 MiB  conda  https://conda.anaconda.org/conda-forge
-packaging                  26.4                      pyhc364b38_0           120.59 KiB  conda  https://conda.anaconda.org/conda-forge
-pandas                     3.1.1                     np2py311hd01f973_0      15.20 MiB  conda  https://conda.anaconda.org/conda-forge
-pandoc                     3.14                      h57928b3_1              26.87 MiB  conda  https://conda.anaconda.org/conda-forge
-pcre                       8.45                      h0e60522_0             518.38 KiB  conda  https://conda.anaconda.org/conda-forge
-pcre2                      10.49                     h8466c1e_0             984.65 KiB  conda  https://conda.anaconda.org/conda-forge
-pdfminer_six               20260107                                                     pypi   https://pypi.org/simple
-pdfplumber                 0.11.11                                                      pypi   https://pypi.org/simple
-pillow                     13.0.0                    py311h36f029a_1        952.55 KiB  conda  https://conda.anaconda.org/conda-forge
-pip                        26.2.2                    pyh8b19718_2             1.03 MiB  conda  https://conda.anaconda.org/conda-forge
-pixman                     0.46.4                    h5112557_3             251.44 KiB  conda  https://conda.anaconda.org/conda-forge
-poppler                    26.11.0                   h466caf0_1               2.72 MiB  conda  https://conda.anaconda.org/conda-forge
-poppler-data               0.4.12                    hd8ed1ab_0               2.24 MiB  conda  https://conda.anaconda.org/conda-forge
-protobuf                   7.36.2                                             1.63 MiB  pypi   https://pypi.org/simple
-pycparser                  3.12                                                         pypi   https://pypi.org/simple
-pygments                   2.21.0                    pyhcf101f3_0           936.89 KiB  conda  https://conda.anaconda.org/conda-forge
-pypdfium2                  5.15.2                                                       pypi   https://pypi.org/simple
-pyserial                   3.5                       pyhcf101f3_2            72.18 KiB  conda  https://conda.anaconda.org/conda-forge
-python                     3.11.18                   hb12b558_0_cpython      17.61 MiB  conda  https://conda.anaconda.org/conda-forge
-python-dateutil            4.0.0                     pyh5ded981_0            88.03 KiB  conda  https://conda.anaconda.org/conda-forge
-python-docx                1.2.0                     pyhff2d567_0           174.65 KiB  conda  https://conda.anaconda.org/conda-forge
-python-pptx                1.0.2                     pyhcf101f3_1           405.11 KiB  conda  https://conda.anaconda.org/conda-forge
-python-tzdata              2026.6                    pyh5ded981_0           137.93 KiB  conda  https://conda.anaconda.org/conda-forge
-python_abi                 3.11                      9_cp311                  6.61 KiB  conda  https://conda.anaconda.org/conda-forge
-requests                   2.34.2                                           228.90 KiB  pypi   https://pypi.org/simple
-ripgrep                    16.0.0                    h5d0c3f9_0               1.75 MiB  conda  https://conda.anaconda.org/conda-forge
-setuptools                 84.2.1                    pyhe730653_0           554.14 KiB  conda  https://conda.anaconda.org/conda-forge
-soupsieve                  4.1.3                                            214.60 KiB  pypi   https://pypi.org/simple
-tbb                        2023.2.0                  hdd624b6_0             159.26 KiB  conda  https://conda.anaconda.org/conda-forge
-tcm                        1.6.0                     hdd624b6_0              57.35 KiB  conda  https://conda.anaconda.org/conda-forge
-tinyxml2                   11.0.0                    h5112557_1              75.05 KiB  conda  https://conda.anaconda.org/conda-forge
-tk                         8.6.13                    h967ab96_4               3.61 MiB  conda  https://conda.anaconda.org/conda-forge
-typing-extensions          4.16.0                    h69aa097_0              91.88 KiB  conda  https://conda.anaconda.org/conda-forge
-typing_extensions          4.16.0                    pyhcf101f3_0            51.40 KiB  conda  https://conda.anaconda.org/conda-forge
-tzdata                     2026e                     h5d301ff_0             116.41 KiB  conda  https://conda.anaconda.org/conda-forge
-ucrt                       10.0.26100.0              h57928b3_0             678.41 KiB  conda  https://conda.anaconda.org/conda-forge
-urllib3                    2.8.0                                            439.90 KiB  pypi   https://pypi.org/simple
-vc                         14.5                      h17caf24_45             17.95 KiB  conda  https://conda.anaconda.org/conda-forge
-vc14_runtime               14.52.37029               hfcedb63_45            817.20 KiB  conda  https://conda.anaconda.org/conda-forge
-vcomp14                    14.52.37029               h54d7a3b_45            162.95 KiB  conda  https://conda.anaconda.org/conda-forge
-vs2015_runtime             14.52.37029               h17caf24_45             17.99 KiB  conda  https://conda.anaconda.org/conda-forge
-wheel                      0.48.0                    pyhd8ed1ab_0            33.72 KiB  conda  https://conda.anaconda.org/conda-forge
-xlsxwriter                 3.2.9                     pyhd8ed1ab_0           130.69 KiB  conda  https://conda.anaconda.org/conda-forge
-zlib-ng                    2.3.3                     h0261ad2_1             121.62 KiB  conda  https://conda.anaconda.org/conda-forge
-zstd                       1.6.0                     h49982e4_0             359.55 KiB  conda  https://conda.anaconda.org/conda-forge
+Name                       Version       Build                       Size  Kind   Source
+ast-grep                   0.51.3        h0a879f1_0             13.62 MiB  conda  https://conda.anaconda.org/conda-forge
+beautifulsoup4             4.15.0                              396.96 KiB  pypi   https://pypi.org/simple
+bzip2                      1.0.8         h0ad9c76_10            54.61 KiB  conda  https://conda.anaconda.org/conda-forge
+ca-certificates            2026.11.20    h4c7d964_0            120.66 KiB  conda  https://conda.anaconda.org/conda-forge
+cairo                      1.18.6        h26ed7c7_2              1.46 MiB  conda  https://conda.anaconda.org/conda-forge
+certifi                    2026.11.20                          226.96 KiB  pypi   https://pypi.org/simple
+cffi                       2.1.1                                           pypi   https://pypi.org/simple
+charset_normalizer         3.5.3                               557.77 KiB  pypi   https://pypi.org/simple
+click                      8.5.1                               439.30 KiB  pypi   https://pypi.org/simple
+cobble                     0.1.4                                           pypi   https://pypi.org/simple
+cppcheck                   2.22.0        py311he12220e_1         2.36 MiB  conda  https://conda.anaconda.org/conda-forge
+cryptography               50.0.2                                          pypi   https://pypi.org/simple
+defusedxml                 0.7.1                                67.04 KiB  pypi   https://pypi.org/simple
+et_xmlfile                 2.0.0         pyhd8ed1ab_1           21.39 KiB  conda  https://conda.anaconda.org/conda-forge
+fd-find                    10.5.2        h18a1a76_0              1.35 MiB  conda  https://conda.anaconda.org/conda-forge
+flatbuffers                25.12.19                             85.93 KiB  pypi   https://pypi.org/simple
+font-ttf-dejavu-sans-mono  2.37          hab24e00_0            388.06 KiB  conda  https://conda.anaconda.org/conda-forge
+font-ttf-inconsolata       3.000         h77eed37_0             94.27 KiB  conda  https://conda.anaconda.org/conda-forge
+font-ttf-source-code-pro   2.038         h77eed37_0            684.39 KiB  conda  https://conda.anaconda.org/conda-forge
+font-ttf-ubuntu            0.83          h77eed37_4              1.54 MiB  conda  https://conda.anaconda.org/conda-forge
+fontconfig                 2.18.4        hbf4c354_0            214.11 KiB  conda  https://conda.anaconda.org/conda-forge
+fonts-conda-ecosystem      1             0                       3.58 KiB  conda  https://conda.anaconda.org/conda-forge
+fonts-conda-forge          1             hc364b38_1              3.96 KiB  conda  https://conda.anaconda.org/conda-forge
+gojq                       0.12.20       h11686cb_0              2.26 MiB  conda  https://conda.anaconda.org/conda-forge
+graphite2                  1.3.15        h5112557_1             95.77 KiB  conda  https://conda.anaconda.org/conda-forge
+icu                        79.1          h5112557_0             16.15 MiB  conda  https://conda.anaconda.org/conda-forge
+idna                       3.20                                334.07 KiB  pypi   https://pypi.org/simple
+krb5                       1.22.2        h719d79b_2            735.77 KiB  conda  https://conda.anaconda.org/conda-forge
+lcms2                      2.20          hf2c6c5f_0            516.01 KiB  conda  https://conda.anaconda.org/conda-forge
+lerc                       4.3.0         hd936e49_0            170.32 KiB  conda  https://conda.anaconda.org/conda-forge
+libblas                    3.11.0        12_h0adab6e_openblas   65.45 KiB  conda  https://conda.anaconda.org/conda-forge
+libbrotlicommon            1.2.1         hf02afa3_1             80.25 KiB  conda  https://conda.anaconda.org/conda-forge
+libbrotlidec               1.2.1         h84f9c24_1             33.88 KiB  conda  https://conda.anaconda.org/conda-forge
+libcblas                   3.11.0        12_h2a8eebe_openblas   65.94 KiB  conda  https://conda.anaconda.org/conda-forge
+libcurl                    8.23.0        hbbc124c_1            410.12 KiB  conda  https://conda.anaconda.org/conda-forge
+libdeflate                 1.26          h1a1d4e4_0            153.85 KiB  conda  https://conda.anaconda.org/conda-forge
+libexpat                   2.11.0        h5461014_0             74.34 KiB  conda  https://conda.anaconda.org/conda-forge
+libffi                     3.7.0         h3d046cb_1             48.82 KiB  conda  https://conda.anaconda.org/conda-forge
+libfreetype                2.14.3        h57928b3_2              8.54 KiB  conda  https://conda.anaconda.org/conda-forge
+libfreetype6               2.14.3        hdbac1cb_2            332.41 KiB  conda  https://conda.anaconda.org/conda-forge
+libglib                    2.90.2        h7c262e9_0              4.39 MiB  conda  https://conda.anaconda.org/conda-forge
+libharfbuzz                15.2.0        h9acc90c_0              1.27 MiB  conda  https://conda.anaconda.org/conda-forge
+libiconv                   1.18          hc1393d2_3            678.61 KiB  conda  https://conda.anaconda.org/conda-forge
+libintl                    0.22.5        h5728263_4             94.40 KiB  conda  https://conda.anaconda.org/conda-forge
+libjpeg-turbo              3.2.1         hfd05255_0            967.29 KiB  conda  https://conda.anaconda.org/conda-forge
+liblapack                  3.11.0        12_hd232482_openblas   77.68 KiB  conda  https://conda.anaconda.org/conda-forge
+liblzma                    5.8.3         hfd05255_1            103.33 KiB  conda  https://conda.anaconda.org/conda-forge
+libopenblas                0.3.34        pthreads_h952cde7_2     4.55 MiB  conda  https://conda.anaconda.org/conda-forge
+libpng                     1.6.59        hdc8cecf_0            376.72 KiB  conda  https://conda.anaconda.org/conda-forge
+libpsl                     0.23.1        h4dcadd6_2             71.77 KiB  conda  https://conda.anaconda.org/conda-forge
+libpython                  3.11.18       hfb4101e_0_cpython     48.01 KiB  conda  https://conda.anaconda.org/conda-forge
+libsqlite                  3.54.1        hf5d6505_101            1.27 MiB  conda  https://conda.anaconda.org/conda-forge
+libssh2                    1.11.1        h734d217_2            293.30 KiB  conda  https://conda.anaconda.org/conda-forge
+libtiff                    4.7.2         hddd6eee_3            989.72 KiB  conda  https://conda.anaconda.org/conda-forge
+libwebp-base               1.6.0         h4d5522a_1            272.35 KiB  conda  https://conda.anaconda.org/conda-forge
+libxml2                    2.15.4        hf08daa0_2             42.63 KiB  conda  https://conda.anaconda.org/conda-forge
+libxml2-16                 2.15.4        hff74698_2            503.63 KiB  conda  https://conda.anaconda.org/conda-forge
+libxslt                    1.1.45        ha5384fd_1            411.53 KiB  conda  https://conda.anaconda.org/conda-forge
+libzlib                    1.3.2         hfd05255_3             57.16 KiB  conda  https://conda.anaconda.org/conda-forge
+lxml                       6.1.3         py311h6fa752a_2         1.34 MiB  conda  https://conda.anaconda.org/conda-forge
+magika                     1.0.3                                26.50 MiB  pypi   https://pypi.org/simple
+mammoth                    1.13.0                                          pypi   https://pypi.org/simple
+markdownify                1.2.4                                48.25 KiB  pypi   https://pypi.org/simple
+markitdown                 0.1.9                               267.99 KiB  pypi   https://pypi.org/simple
+numpy                      2.4.6         py311h65cb7f3_0         7.45 MiB  conda  https://conda.anaconda.org/conda-forge
+onnxruntime                1.32.0                               48.16 MiB  pypi   https://pypi.org/simple
+openblas                   0.3.34        pthreads_h1c64c9f_2   301.34 KiB  conda  https://conda.anaconda.org/conda-forge
+openjpeg                   2.5.4         h90fa87c_2            268.55 KiB  conda  https://conda.anaconda.org/conda-forge
+openpyxl                   3.1.5         py311h4d8bf61_5       479.28 KiB  conda  https://conda.anaconda.org/conda-forge
+openssl                    3.6.5         hf411b9b_0              8.97 MiB  conda  https://conda.anaconda.org/conda-forge
+packaging                  26.4          pyhc364b38_0          120.59 KiB  conda  https://conda.anaconda.org/conda-forge
+pandas                     3.1.1         np2py311hd01f973_0     15.20 MiB  conda  https://conda.anaconda.org/conda-forge
+pandoc                     3.14          h57928b3_1             26.87 MiB  conda  https://conda.anaconda.org/conda-forge
+pcre                       8.45          h0e60522_0            518.38 KiB  conda  https://conda.anaconda.org/conda-forge
+pcre2                      10.49         h8466c1e_0            984.65 KiB  conda  https://conda.anaconda.org/conda-forge
+pdfminer_six               20260107                                        pypi   https://pypi.org/simple
+pdfplumber                 0.11.11                                         pypi   https://pypi.org/simple
+pillow                     13.0.0        py311h36f029a_1       952.55 KiB  conda  https://conda.anaconda.org/conda-forge
+pip                        26.2.2        pyh8b19718_2            1.03 MiB  conda  https://conda.anaconda.org/conda-forge
+pixman                     0.46.4        h5112557_3            251.44 KiB  conda  https://conda.anaconda.org/conda-forge
+poppler                    26.11.0       h466caf0_1              2.72 MiB  conda  https://conda.anaconda.org/conda-forge
+poppler-data               0.4.12        hd8ed1ab_0              2.24 MiB  conda  https://conda.anaconda.org/conda-forge
+protobuf                   7.36.2                                1.63 MiB  pypi   https://pypi.org/simple
+pycparser                  3.12                                            pypi   https://pypi.org/simple
+pygments                   2.21.0        pyhcf101f3_0          936.89 KiB  conda  https://conda.anaconda.org/conda-forge
+pypdfium2                  5.15.2                                          pypi   https://pypi.org/simple
+pyserial                   3.5           pyhcf101f3_2           72.18 KiB  conda  https://conda.anaconda.org/conda-forge
+python                     3.11.18       hb12b558_0_cpython     17.61 MiB  conda  https://conda.anaconda.org/conda-forge
+python-dateutil            4.0.0         pyh5ded981_0           88.03 KiB  conda  https://conda.anaconda.org/conda-forge
+python-docx                1.2.0         pyhff2d567_0          174.65 KiB  conda  https://conda.anaconda.org/conda-forge
+python-pptx                1.0.2         pyhcf101f3_1          405.11 KiB  conda  https://conda.anaconda.org/conda-forge
+python-tzdata              2026.6        pyh5ded981_0          137.93 KiB  conda  https://conda.anaconda.org/conda-forge
+python_abi                 3.11          9_cp311                 6.61 KiB  conda  https://conda.anaconda.org/conda-forge
+requests                   2.34.2                              228.90 KiB  pypi   https://pypi.org/simple
+ripgrep                    16.0.0        h5d0c3f9_0              1.75 MiB  conda  https://conda.anaconda.org/conda-forge
+setuptools                 84.2.1        pyhe730653_0          554.14 KiB  conda  https://conda.anaconda.org/conda-forge
+soupsieve                  4.1.3                               214.60 KiB  pypi   https://pypi.org/simple
+tinyxml2                   11.0.0        h5112557_1             75.05 KiB  conda  https://conda.anaconda.org/conda-forge
+tk                         8.6.13        h967ab96_4              3.61 MiB  conda  https://conda.anaconda.org/conda-forge
+typing-extensions          4.16.0        h69aa097_0             91.88 KiB  conda  https://conda.anaconda.org/conda-forge
+typing_extensions          4.16.0        pyhcf101f3_0           51.40 KiB  conda  https://conda.anaconda.org/conda-forge
+tzdata                     2026e         h5d301ff_0            116.41 KiB  conda  https://conda.anaconda.org/conda-forge
+ucrt                       10.0.26100.0  h57928b3_0            678.41 KiB  conda  https://conda.anaconda.org/conda-forge
+urllib3                    2.8.0                               439.90 KiB  pypi   https://pypi.org/simple
+vc                         14.5          h17caf24_45            17.95 KiB  conda  https://conda.anaconda.org/conda-forge
+vc14_runtime               14.52.37029   hfcedb63_45           817.20 KiB  conda  https://conda.anaconda.org/conda-forge
+vcomp14                    14.52.37029   h54d7a3b_45           162.95 KiB  conda  https://conda.anaconda.org/conda-forge
+vs2015_runtime             14.52.37029   h17caf24_45            17.99 KiB  conda  https://conda.anaconda.org/conda-forge
+wheel                      0.48.0        pyhd8ed1ab_0           33.72 KiB  conda  https://conda.anaconda.org/conda-forge
+xlsxwriter                 3.2.9         pyhd8ed1ab_0          130.69 KiB  conda  https://conda.anaconda.org/conda-forge
+zlib-ng                    2.3.3         h0261ad2_1            121.62 KiB  conda  https://conda.anaconda.org/conda-forge
+zstd                       1.6.0         h49982e4_0            359.55 KiB  conda  https://conda.anaconda.org/conda-forge
