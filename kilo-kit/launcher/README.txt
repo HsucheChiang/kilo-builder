@@ -66,8 +66,9 @@ Commands
 --------
   doctor  Show the active profile, user dir, environment readiness, bundled
           clang, and MCP paths.
-  full    Extract the full profile (adds clang, LLVM, Node, JDK 25, Ghidra,
-          jadx, and REA).
+  full    Extract the full profile (adds clang, LLVM, LLDB, Zig, CMake,
+          Ninja, zstd, lz4, YARA, Construct, clang-tidy/format, Node,
+          JDK 25, Ghidra, jadx, and REA).
   core    Switch to the core profile (smaller environment without RE tools).
   run     Sync the template and launch the upstream OpenCode CLI v2.4.3.
   vscode  Prepare the VS Code workspace and configuration. On Windows this
@@ -126,9 +127,10 @@ active profile is stored in _internal/.active-profile.
 Switching is idempotent. The launcher reuses an already extracted environment
 and replaces only _internal/env when the requested profile differs. Personal
 data under user/ (API keys, config.json, and login state) is always preserved.
-The first switch to full extracts Ghidra, jadx, clang, llvm-tools, Node.js,
-OpenJDK, and REA, so it takes longer and uses more disk space. Switching back
-to core extracts the smaller environment.
+The first switch to full extracts Ghidra, jadx, clang, llvm-tools, lldb, zig,
+cmake, ninja, zstd, lz4, clang-tidy/format, Node.js, OpenJDK, and REA, so it
+takes longer and uses more disk space. Switching back to core extracts the
+smaller environment.
 
 Confirm the active profile with "kilo doctor" (Linux/macOS) or
 "kilo.cmd doctor" (Windows).
@@ -267,6 +269,13 @@ Toolchain reference
   llvm-readelf/nm/objdump
                      ELF inventory, symbols, and disassembly (all).
   clang              Syntax checks and native/cross-target object output (full).
+  clang-tidy/format  Deep C/C++ analysis and source formatting (full).
+  lldb               Batch-mode native debugging and core-dump analysis (full).
+  zig                Self-contained C/C++ cross-compiler (full).
+  cmake / ninja      Build-system generation and fast parallel builds (full).
+  zstd / lz4         Zstandard and LZ4 compression/decompression (full).
+  yara-python        YARA binary pattern scanning from Python (full).
+  construct          Declarative binary header and protocol parsing (full).
   binwalk            Firmware inspection and extraction (Linux/macOS full).
   dtc                Device-tree source/blob inspection (Linux/macOS full).
   OpenBLAS           BSD-3-Clause BLAS/LAPACK library on Windows.
@@ -342,12 +351,30 @@ MCP servers
         (Linux/WSL2/macOS). Never retry fatal rea errors; fix parameter/state
         errors and retry at most once.
 
-Bundled clang and jadx
-----------------------
+Bundled clang, lldb, and jadx
+-----------------------------
   The full profile includes clang 23.1.6 for -fsyntax-only, -E, and native or
   cross-target -c/-S output. Inspect .o/.s files with llvm-objdump and Ghidra.
   On Windows, linking a full .exe is optional; -c is sufficient for isolated
   ABI and structure-offset checks.
+
+  lldb 22.1.8 (Apache-2.0 WITH LLVM-exception) is bundled for batch-mode
+  debugging and core-dump analysis. Always run it as lldb -b -o "..."; the kit
+  does not support interactive debugger sessions. When a full rootfs is
+  unavailable, use llvm-readelf -n <core> to map NT_FILE segments and follow
+  the recovery workflow in .kilo/rules/re-tools.md.
+
+  zig, cmake, and ninja are bundled for cross-compilation and reproducible
+  builds. Use zig cc -target <triple> for standalone ARM32/ARM64 Linux test
+  binaries or LD_PRELOAD hooks when no host sysroot is available. zstd, lz4,
+  and yara-python are available for image compression and binary pattern or
+  crypto-constant scanning; see .kilo/rules/re-tools.md.
+
+  clang-tidy and clang-format are bundled with clang-tools. Use
+  clang-tidy -p <build-dir> <file> for deeper memory, lifetime, and UB checks
+  alongside cppcheck. construct provides declarative binary header and
+  protocol parsing instead of manual struct.unpack offsets. pyserial is
+  already included in the core profile for non-interactive UART log capture.
 
   jadx 1.5.7 (no JRE) is under _internal/opt/jadx. Run jadx or jadx.bat for
   APK/DEX decompilation; JADX_OPTS defaults to -Xmx4g. jadx uses the full

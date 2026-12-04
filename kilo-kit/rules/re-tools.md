@@ -63,3 +63,20 @@ On Windows, `lief.parse(str_path)` returns `None` for non-ASCII paths. Always pa
 - Pull the artifact into the local quarantine directory first: `scp <host>:<remote-module.ko> .kilo-cache/remote/` for Linux SSH targets, or `adb pull <remote-lib.so> .kilo-cache/remote/` for Android boards using a system `adb`.
 - Analyze only the pulled copy under `.kilo-cache/remote/`, and re-pull after every rebuild so the local copy never goes stale.
 - Keep remote-side actions (build, `insmod`, `dmesg`, `logcat`) on the remote host; local `rea`, `clang`, and `llvm-*` tools work exclusively on files already pulled into `.kilo-cache/remote/`.
+
+## Core Dump Analysis (Batch LLDB)
+
+- Always run `lldb` in batch mode (`lldb -b -o "..."`); never launch interactive debugger sessions.
+- When a full `rootfs` is unavailable:
+  1. Run `llvm-readelf -n <core>` to inspect `NT_FILE` load addresses and map any locally available `.so` via `target modules add <so>` + `target modules load --file <so> --slide <base_addr>`.
+  2. If `thread backtrace` unwinds into `???` due to missing `.so` symbols, inspect `register read lr` (`image lookup -a <lr>`) and scan the raw stack via `memory read -f A -c 64 $sp` to recover caller frames in the main executable.
+
+## Cross-Compilation & Binary Pattern Scanning
+
+- Prefer `zig cc -target <triple>` when compiling standalone ARM32/ARM64 Linux test binaries or `LD_PRELOAD` hooks without a host sysroot, for example `zig cc -target aarch64-linux-gnu -O2 -o test test.c` or `zig cc -target arm-linux-gnueabihf -O2 -shared -fPIC -o hook.so hook.c`. Inspect the result with `llvm-readelf` and `llvm-objdump`.
+- Use `cmake -G Ninja` + `ninja` for reproducible builds when a project already provides CMake metadata.
+- Use `yara-python` for scanning binary byte patterns or crypto constants that text-based `rg` cannot match: `python -c "import yara; r=yara.compile(source='rule m { strings: $a = { DE AD BE EF } condition: $a }'); print(r.match('<binary>'))"`. Keep rules in the project and scan only artifacts already pulled into `.kilo-cache/remote/`.
+
+## Binary Header and Protocol Parsing
+
+- Use `construct` for declarative binary headers, firmware metadata, and protocol frames instead of hand-maintained `struct.unpack` offsets. Define each field once and reuse the parser for validation and extraction.

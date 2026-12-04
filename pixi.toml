@@ -66,6 +66,22 @@ dtc = "*"              # Device tree compiler for POSIX hosts
 binwalk = ">=3.1.0,<4"
 dtc = "*"              # Device tree compiler for POSIX hosts
 
+# Additional tools that are only needed by the full profile
+[feature.full.dependencies]
+lldb = "*"             # Batch-mode native debugger and core-dump analysis
+zig = "*"              # Self-contained C/C++ cross-compiler (zig cc/zig c++)
+cmake = "*"            # Cross-platform build-system generator
+ninja = "*"            # Fast build executor used by CMake
+zstd = "*"             # Zstandard compression CLI for images and archives
+lz4 = "*"              # LZ4 compression CLI and Python bindings
+clang-tools = "*"      # clang-tidy and clang-format for deep C/C++ analysis
+
+[feature.full.pypi-dependencies]
+# 4.5.4 publishes only a macOS 14+/15 arm64 wheel, so osx-arm64 resolves to an
+# sdist that pixi-pack rejects. 4.5.2 provides a universal2 wheel for all targets.
+yara-python = ">=4.5,<4.5.3"  # Binary pattern scanning and YARA rule execution
+construct = "*"        # Declarative binary header and protocol parsing
+
 [environments]
 core = { solve-group = "default" }
-full = { features = ["re"], solve-group = "default" }
+full = { features = ["re", "full"], solve-group = "default" }

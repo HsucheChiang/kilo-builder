@@ -142,7 +142,7 @@ The Linux/macOS terminal menu provides these numbered choices:
 The Windows GUI launcher provides:
 
 - A project-folder selector with recent-folder history and a **Browse** button.
-- An **Enable FULL Profile** checkbox for LLVM, Ghidra, jadx, and REA.
+- An **Enable FULL Profile** checkbox for LLVM/LLDB, Ghidra, jadx, and REA.
 - A **Hybrid Mode** checkbox with SSH host and remote-path fields for `.kilo-hybrid.md`.
 - **Start VS Code (Kilo Code)**, which applies the template and opens `kilo.code-workspace`.
 - **Launch OpenCode (CLI)**, which applies the template and opens a terminal running the CLI.
@@ -423,7 +423,7 @@ The remaining details in this section apply to both interfaces. Open **Agent Beh
 | Profile | Use case | Included |
 |---|---|---|
 | `core` | Embedded C/C++, code review, document conversion | `ripgrep`, `fd-find`, `jq` (Windows: `gojq`), `ast-grep`, `cppcheck`, `poppler`, `pandoc`, Python 3.11, `pandas`, `openpyxl`, `python-docx`, `python-pptx`, `pyserial`, `markitdown` with `docx/pdf/pptx/xlsx` extras |
-| `full` | Reverse engineering, decompilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `pyelftools`, `capstone`, `binwalk` and `dtc` (Linux/macOS), Ghidra, `jadx` 1.5.7, and `rea-agents` |
+| `full` | Reverse engineering, decompilation, debugging, cross-compilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `clang-tools` (`clang-tidy`/`clang-format`), `lldb`, `zig`, `cmake`, `ninja`, `zstd`, `lz4`, `yara-python`, `construct`, `pyelftools`, `capstone`, `binwalk` and `dtc` (Linux/macOS), Ghidra, `jadx` 1.5.7, and `rea-agents` |
 
 ### Switching profiles (`core` vs `full`)
 
@@ -443,7 +443,7 @@ kilo core
 
 You can also switch from the launcher menu: choose option **4** in the Linux/macOS terminal menu, or enable the **Enable FULL Profile** checkbox in the Windows GUI launcher and start a project. The active profile is recorded in `_internal/.active-profile`.
 
-Profile switching is idempotent. If the requested environment is already extracted, the launcher reuses it; otherwise it replaces only `_internal/env` and preserves `user/` (API keys, `config.json`, and login state). Switching to `full` extracts the reverse-engineering and compilation toolchain, including Ghidra, `jadx`, `clang`, `llvm-tools`, Node.js, OpenJDK, and REA, so the first switch can take noticeably longer and use more disk space. Switching back to `core` extracts the smaller environment.
+Profile switching is idempotent. If the requested environment is already extracted, the launcher reuses it; otherwise it replaces only `_internal/env` and preserves `user/` (API keys, `config.json`, and login state). Switching to `full` extracts the reverse-engineering and compilation toolchain, including Ghidra, `jadx`, `clang`, `llvm-tools`, `lldb`, `zig`, `cmake`, `ninja`, `zstd`, `lz4`, Node.js, OpenJDK, and REA, so the first switch can take noticeably longer and use more disk space. Switching back to `core` extracts the smaller environment.
 
 Confirm the active profile at any time:
 
@@ -458,6 +458,12 @@ kilo doctor
 The tool reports the active profile, user directory, environment readiness, bundled `clang`, and MCP paths.
 
 The bundled `clang` supports `-fsyntax-only`, `-E`, and native or cross-target `-c`/`-S` output. The resulting `.o`/`.s` files can be inspected with `llvm-objdump` and Ghidra. On Windows, linking a full `.exe` is optional; `-c` is sufficient for isolated ABI and structure-offset checks.
+
+The `full` profile also bundles `lldb` 22.1.8 (Apache-2.0 WITH LLVM-exception) for batch-mode debugging and core-dump analysis. Always use batch mode (`lldb -b -o "..."`); the kit does not support interactive debugger sessions. See `.kilo/rules/re-tools.md` for the NT_FILE and missing-`.so` recovery workflow.
+
+The `full` profile also bundles `zig` (MIT), `cmake` (BSD-3-Clause), and `ninja` (Apache-2.0) for cross-compilation and reproducible builds, plus `zstd` (BSD-3-Clause), `lz4` (CLI package BSD-3-Clause; `lz4-c` library BSD-2-Clause), and `yara-python` (Apache-2.0 bindings; YARA engine BSD-3-Clause) for compression and binary pattern scanning. Use `zig cc -target <triple>` for standalone ARM32/ARM64 Linux test binaries or `LD_PRELOAD` hooks when no host sysroot is available.
+
+`clang-tools` adds `clang-tidy` and `clang-format` (both Apache-2.0 WITH LLVM-exception). Use `clang-tidy -p <build-dir> <file>` for deeper memory, lifetime, and undefined-behavior checks alongside `cppcheck`, and `clang-format` for consistent C/C++ formatting. `construct` (MIT) provides declarative binary header and protocol parsing instead of manual `struct.unpack` offsets; `pyserial` is already included in the core profile for non-interactive UART log capture.
 
 The `full` profile also bundles `jadx` 1.5.7 (Apache-2.0) without a JRE at `_internal/opt/jadx`; `jadx`/`jadx.bat` are on `PATH` and `JADX_OPTS` defaults to `-Xmx4g`. `adb` is not bundled: conda-forge does not publish an Apache-2.0 `android-tools` package for all three platforms. If you need ADB workflows, install platform-tools from your system Android SDK and keep `adb` on `PATH`; the kit does not ship a proprietary Google platform-tools binary.
 
@@ -478,6 +484,13 @@ The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple S
 | `capstone` | Python disassembly library for lightweight instruction-level triage | Full profile |
 | `llvm-readelf`, `llvm-nm`, `llvm-objdump` | Native ELF inspection, symbol listing, and disassembly | All |
 | `clang` | Syntax checks, macro expansion, and native or cross-target object/assembly output | Full profile |
+| `clang-tidy` / `clang-format` | Deep C/C++ memory, lifetime, and UB analysis with `compile_commands.json`; source formatting | Full profile |
+| `lldb` | Batch-mode native debugging and core-dump analysis (`lldb -b -o ...`) | Full profile |
+| `zig` | Self-contained C/C++ cross-compiler (`zig cc -target <triple>`) | Full profile |
+| `cmake` / `ninja` | Build-system generation and fast parallel build execution | Full profile |
+| `zstd` / `lz4` | Zstandard and LZ4 compression/decompression | Full profile |
+| `yara-python` | YARA binary pattern and crypto-constant scanning from Python | Full profile |
+| `construct` | Declarative binary header and protocol parsing from Python | Full profile |
 | `binwalk` | Firmware image inspection and extraction | Linux, macOS (full profile) |
 | `dtc` | Device-tree source and blob inspection | Linux, macOS (full profile) |
 | `cbm` | Project code graph and symbol/call-path queries through MCP | All |

@@ -8,6 +8,7 @@
 - Prefer the `cbm` (codebase-memory-mcp) tools to trace cross-module call graphs and symbol references instead of reading large source files in full.
 - This is a cross-compilation environment. Never include host system headers from `/usr/include`.
 - After changing C or C++ files, run `cppcheck --enable=warning,portability <file>` on each changed file to catch pointer, bounds, and memory issues. Then verify with the project's single-module build command.
+- In the full profile, when `compile_commands.json` is available, run `clang-tidy -p <build_dir> <file>` for deeper memory, lifetime, and undefined-behavior checks alongside `cppcheck`. Prefer the project's `.clang-tidy` configuration when present, and use `clang-format` for consistent C/C++ formatting.
 
 ### Compilation database and syntax-check fallback
 
@@ -27,7 +28,7 @@ When analyzing core dumps or backtraces placed in `./crash_tmp/`:
 - For raw address backtraces, use `${CROSS_COMPILE}addr2line -e <unstripped_bin> -f -p <addr>` to resolve exact file names and line numbers.
 - Never run interactive commands that block the terminal indefinitely.
 - If `${CROSS_COMPILE}` is unavailable on the host and the full profile is active, use `llvm-addr2line -e <unstripped_bin> -f -p <addr>` and `llvm-objdump -d` as cross-architecture fallbacks.
-- For automated UART serial log capture without host serial clients, write a short Python script using `pyserial` (`serial.Serial`).
+- For automated UART serial log capture and boot-time measurement without host serial clients, write a short non-interactive Python script using `pyserial` (`serial.Serial`); never open an interactive serial terminal.
 
 ## 3. Local document inspection and reporting
 

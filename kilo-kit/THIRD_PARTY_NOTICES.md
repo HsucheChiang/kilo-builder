@@ -34,12 +34,13 @@ License records and texts are provided in these locations:
 - **gojq** 0.12.20 (Windows jq-compatible JSON processor) - MIT License. Copyright (c) itchyny.
 - **ast-grep** 0.51.3 - MIT License. Copyright (c) the ast-grep contributors.
 - **pyelftools** 0.33 - Unlicense. Copyright (c) the pyelftools contributors.
+- **construct** 2.10.70 (PyPI) - MIT License. Copyright (c) the Construct contributors.
 - **Capstone** 5.0.9 - BSD-3-Clause License. Copyright (c) the Capstone project contributors.
 - **LIEF** 1.0.0 - Apache License 2.0. Copyright (c) Romain Thomas and the LIEF contributors. See `licenses/lief-LICENSE.txt`.
 - **binwalk** 3.1.0 - MIT License. Copyright (c) the binwalk contributors.
 - **dtc / libfdt** 1.7.2 (Linux/macOS full profile) - GPL-2.0-or-later / BSD-2-Clause. Copyright (c) the device tree compiler contributors.
 - **OpenBLAS** 0.3.34 (Windows BLAS/LAPACK) - BSD-3-Clause License. Copyright (c) the OpenBLAS contributors.
-- **LLVM / Clang 23.1.6** (`clang`, `clang-23`, `clang_impl_*`, `llvm-tools`, `compiler-rt`, `libclang-cpp`, `llvm-openmp`) - Apache License 2.0 WITH LLVM-exception. Copyright (c) the LLVM Project contributors.
+- **LLVM / Clang 23.1.6 and LLDB 22.1.8** (`clang`, `clang-23`, `clang_impl_*`, `clang-tools`, `clang-format`, `clang-format-23`, `clang-scan-deps`, `libclang13`, `llvm-tools`, `lldb`, `libclang-cpp22.1`, `libllvm22`, `compiler-rt`, `libclang-cpp`, `llvm-openmp`) - Apache License 2.0 WITH LLVM-exception. Copyright (c) the LLVM Project contributors.
 - **Apple cctools and ld64** (`cctools`, `ld64`, osx-arm64) - Apple Public Source License 2.0 (APSL-2.0). Copyright (c) Apple Inc.
 - **Apple tapi** (`tapi`, osx-arm64) - NCSA License. Copyright (c) the tapi contributors.
 - **libsigtool and sigtool-codesign** (osx-arm64) - MIT License. Copyright (c) the respective authors and contributors.
@@ -49,6 +50,15 @@ License records and texts are provided in these locations:
 - **Poppler** 26.11.0 - GPL-2.0-or-later. Copyright (c) the Poppler contributors.
 - **cppcheck** 2.22.0 - GPL-3.0-or-later. Copyright (c) the cppcheck contributors.
 - **ccache** 4.14.3 - GPL-3.0-only. Copyright (c) the ccache contributors.
+
+## Build, compression, and binary-analysis tools
+
+- **Zig** 0.17.1 (win-64, linux-64) / 0.15.2 (osx-arm64 full profile) (`zig`, `zig_impl_*`, `zig_*`) - MIT License for the Zig compiler. The conda-forge archive also embeds components under Apache-2.0 WITH LLVM-exception, Apache-2.0, LGPL-2.1-or-later, BSD-2-Clause, BSD-3-Clause, ZPL-2.1, and Public Domain; see `licenses/pixi.lock`.
+- **CMake** 4.5.1 - BSD-3-Clause License. Copyright (c) Kitware, Inc. and contributors.
+- **Ninja** 1.13.2 - Apache License 2.0. Copyright (c) the Ninja contributors.
+- **Zstandard (zstd)** 1.6.0 (win-64, linux-64) / 1.5.7 (osx-arm64 full profile) - BSD-3-Clause License. Copyright (c) Meta Platforms, Inc. and the zstd contributors.
+- **LZ4** 4.4.5 (`lz4`) and 1.11.1 (`lz4-c`) - BSD-3-Clause License for the Python bindings/CLI package; the underlying `lz4-c` library is BSD-2-Clause. Copyright (c) Yann Collet and the LZ4 contributors.
+- **yara-python** 4.5.2 - Apache License 2.0 for the Python bindings (wheel metadata); the bundled YARA engine is BSD-3-Clause. Copyright (c) VirusTotal and the YARA contributors.
 
 ## Fonts and special licenses
 
