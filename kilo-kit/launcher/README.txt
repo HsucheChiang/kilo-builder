@@ -239,9 +239,10 @@ Optional project setup and maintenance commands
       & "$Kit\kilo.cmd" hybrid
 
   clean - reset kit-generated files in this project
-    Deletes .kilo/, .kilo-cache/, kilo.code-workspace, .kilo-hybrid.env, and any legacy root
-    opencode.json from the current project. Source code, .kilo-hybrid.md, and
-    the shared personal space in kilo-kit/user/ are left untouched.
+    Deletes .kilo/, .kilo-cache/, kilo.code-workspace, .kilo-hybrid.env,
+    .kilocode/, .kilocodeignore, and any legacy root opencode.json from the
+    current project. Source code, .kilo-hybrid.md, and the shared personal
+    space in kilo-kit/user/ are left untouched.
 
     Linux / macOS:
       KIT="$HOME/kilo-kit/kilo-kit"
@@ -266,8 +267,9 @@ Toolchain reference
   jadx / jadx.bat    APK/DEX/JAR decompilation (full profile; JADX_OPTS=-Xmx4g).
   pyelftools         Python ELF parsing (full profile).
   capstone           Python disassembly library (full profile).
+  lief               Python ELF/PE/Mach-O parsing library (full profile).
   llvm-readelf/nm/objdump
-                     ELF inventory, symbols, and disassembly (all).
+                     ELF inventory, symbols, and disassembly (full).
   clang              Syntax checks and native/cross-target object output (full).
   clang-tidy/format  Deep C/C++ analysis and source formatting (full).
   lldb               Batch-mode native debugging and core-dump analysis (full).
@@ -403,7 +405,7 @@ Troubleshooting
     Set JADX_OPTS explicitly, for example JADX_OPTS="-Xmx8g", for large APKs.
   WSL/NFS/SMB:
     Extract the kit into a native Linux filesystem such as ~/dev. Projects may
-    stay on /mnt/c or NFS because .kilo-cache is relocated automatically.
+    stay on /mnt/c, NFS, or SMB because .kilo-cache is relocated automatically.
 
 Licensing and source offer
 --------------------------

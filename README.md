@@ -5,7 +5,7 @@
 ## Core features
 
 - **100% offline-first**: all runtimes, compilers, document tools, and MCP servers required by the default workflows ship inside the kit. No network access is required for toolchain use; optional host tools such as `adb` are called out separately.
-- **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory (on NFS/9p it is linked to `/tmp/$USER`); personal data stays inside the kit's `user/` folder.
+- **Zero host pollution**: project caches, indexes, daemon locks, and temporary state stay under the project `.kilo-cache/` directory (on NFS/9p/SMB it is linked to `/tmp/$USER`); personal data stays inside the kit's `user/` folder.
 - **Single personal space**: API keys, custom providers, private MCP servers, and native login caches all live in `kilo-kit/user/` and survive kit upgrades.
 - **Integrated code graph and reverse engineering**: `cbm` (`codebase-memory-mcp`) indexes the project, while `rea` adds Ghidra decompilation, cross-references, and binary analysis through MCP.
 - **Native Windows, Linux, and macOS support**: one build pipeline produces native `win-64`, `linux-64`, and `osx-arm64` release archives with POSIX-safe permissions.
@@ -18,16 +18,16 @@ Every release is three minimal blocks:
 - **Single mutable personal space** (`kilo-kit/user/`, or the directory named by `KILO_USER_DIR`): holds `.env` (any `KEY=VALUE` API keys), `config.json` (custom providers, models, MCP servers), and `data/` (native Kilo/OpenCode login and state caches). Everything personal is confined here.
 - **Optional per-project collaboration** (`.kilo-hybrid.md` in a project root): plain Markdown notes about remote build hosts and development boards. No JSON schema, safe to commit.
 
-Project output stays in the project: `.kilo/` (agent config and rules) and `.kilo-cache/` (indexes, runtime locks, remote artifacts). When the project lives on NFS or 9p, `.kilo-cache` is a symlink to `/tmp/$USER/kilo-cache-<hash>`. Delete the kit folder and no host trace remains.
+Project output stays in the project: `.kilo/` (agent config and rules) and `.kilo-cache/` (indexes, runtime locks, remote artifacts). When the project lives on NFS, 9p, or SMB, `.kilo-cache` is a symlink to `/tmp/$USER/kilo-cache-<hash>`. Delete the kit folder and no host trace remains.
 
-The whole template logic is one standard-library Python 3 script, `_internal/scripts/tpl_core.py`. `kilo-tpl` and `kilo-tpl.ps1` are thin forwarders to it, so Windows and Linux/macOS can never drift apart.
+The whole template logic is one standard-library Python 3 script, `_internal/scripts/tpl_core.py`. `_internal/kilo-tpl` and `_internal/kilo-tpl.ps1` are thin forwarders to it, so Windows and Linux/macOS can never drift apart.
 
 ### Directory layout
 
 ```text
 kilo-kit/
-|-- kilo.cmd / kilo / Start-Kilo.command
-|-- templates/                  Example user.env and user-config.json
+|-- kilo.cmd / kilo / Start-Kilo.command / Start-Kilo.vbs / README.txt
+|-- templates/                  Example user.env.example and user-config.example.json
 |-- _internal/
 |   |-- bin/<platform>/          opencode and codebase-memory-mcp
 |   |-- env/                     Extracted offline environment after first launch
@@ -47,7 +47,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete repository layout and bu
 
 ### Windows: reassemble the split archive first
 
-The Windows release is larger than 2 GiB, so GitHub Releases publishes it as two byte-for-byte parts. Reassemble the archive before extracting it, then verify the result against `dist/SHA256SUMS.txt` or the checksum block below.
+The Windows release is larger than 2 GiB, so GitHub Releases publishes it as two byte-for-byte parts. Reassemble the archive before extracting it, then verify the result against the `SHA256SUMS.txt` file attached to the GitHub Release (or `dist/SHA256SUMS.txt` after a local build).
 
 PowerShell:
 
@@ -78,7 +78,7 @@ shasum -a 256 kilo-kit-win-64.zip
 
 With 7-Zip, open `kilo-kit-win-64.zip.001` and choose **Extract**; 7-Zip automatically appends the `.002` part. Do not rename the parts.
 
-The joined file should be approximately **2.0 GiB**. Verify the download against the `SHA256SUMS.txt` file attached to the GitHub Release instead of relying on a checksum copied into this document. The original `.001` and `.002` files remain available for GitHub Releases uploads; do not delete them after joining.
+The joined file should be approximately **2.7 GiB** (about 2.9 GB). Verify the download against the `SHA256SUMS.txt` file attached to the GitHub Release instead of relying on a checksum copied into this document. The original `.001` and `.002` files remain available for GitHub Releases uploads; do not delete them after joining.
 
 ### Windows (PowerShell)
 
@@ -243,7 +243,7 @@ These commands are independent tools, not steps in a sequence.
 - `kilo.code-workspace` for VS Code.
 - `.kilo/rules/embedded-core.md`, `.kilo/rules/re-tools.md` (in the `full` profile), and `.kilo/rules/isolated-env.md`.
 
-It also merges `user/config.json` and `.kilo-hybrid.md` into the generated configuration. If the project is on WSL2 `/mnt/c`, NFS, or 9p, `sync` links `.kilo-cache` to `/tmp/$USER/kilo-cache-<hash>` so the environment stays on a native filesystem.
+It also merges `user/config.json` and `.kilo-hybrid.md` into the generated configuration. If the project is on WSL2 `/mnt/c`, NFS, 9p, or SMB, `sync` links `.kilo-cache` to `/tmp/$USER/kilo-cache-<hash>` so the environment stays on a native filesystem.
 
 `run` and `vscode` already run `sync` automatically. Run `sync` by itself only when you want to refresh the project configuration without starting the CLI or VS Code, such as after editing `user/config.json` or switching between `core` and `full`.
 
@@ -285,7 +285,7 @@ Set-Location C:\path\to\project
 
 **`clean` - reset kit-generated files in this project**
 
-Deletes the files and caches generated by `kilo-kit` in the current project: `.kilo/`, `.kilo-cache/`, `kilo.code-workspace`, and any legacy root `opencode.json` or `.kilo-hybrid.env`. Your source code, `.kilo-hybrid.md`, and the shared personal space in `kilo-kit/user/` are left untouched.
+Deletes the files and caches generated by `kilo-kit` in the current project: `.kilo/`, `.kilo-cache/`, `kilo.code-workspace`, and any legacy `.kilocode/`, `.kilocodeignore`, root `opencode.json`, or `.kilo-hybrid.env`. Your source code, `.kilo-hybrid.md`, and the shared personal space in `kilo-kit/user/` are left untouched.
 
 Linux / macOS:
 
@@ -307,9 +307,9 @@ Do not run `run`, `vscode`, `hybrid`, `sync`, and `clean` one after another. Cho
 
 ### WSL2 / NFS cross-filesystem note
 
-Extract `kilo-kit` into the WSL2/Linux native filesystem (for example `~/dev`), not under `/mnt/c` (9p), and use native `unzip`. The entry-point precheck detects the actual filesystem type and blocks only `9p`/NFS/SMB paths with a clear error, so native ext4/xfs mounts such as `/mnt/data` are allowed. Projects may live on `/mnt/c` or NFS: `kilo-tpl sync` detects `nfs`/`nfs4`/`9p` and links `.kilo-cache` to `/tmp/$USER/kilo-cache-<hash>` automatically (recreated on every sync), while native ext4/APFS projects keep `.kilo-cache` in place.
+Extract `kilo-kit` into the WSL2/Linux native filesystem (for example `~/dev`), not under `/mnt/c` (9p), and use native `unzip`. The entry-point precheck detects the actual filesystem type and blocks only `9p`/NFS/SMB paths with a clear error, so native ext4/xfs mounts such as `/mnt/data` are allowed. Projects may live on `/mnt/c`, NFS, 9p, or SMB: `kilo-tpl sync` detects `nfs`/`nfs4`/`9p`/`v9fs`/`smbfs`/`cifs`/`smb3` and links `.kilo-cache` to `/tmp/$USER/kilo-cache-<hash>` automatically (recreated on every sync), while native ext4/APFS projects keep `.kilo-cache` in place.
 
-No configuration is required to start. Every launch of `kilo`, `kilo.cmd`, or the raw CLI (`_internal/oc` on Linux/macOS, `oc.ps1` on Windows) first resolves the personal space, isolates native login/state under `user/data/`, imports `user/.env` when it exists, and runs an idempotent template sync before the main program starts. Interactive login is stored once and reused in every project.
+No configuration is required to start. Every launch of `kilo`, `kilo.cmd`, or the raw CLI (`_internal/oc` on Linux/macOS, `_internal\oc.ps1` on Windows) first resolves the personal space, isolates native login/state under `user/data/`, imports `user/.env` when it exists, and runs an idempotent template sync before the main program starts. Interactive login is stored once and reused in every project.
 
 `doctor` reports the active profile, user dir, environment readiness, bundled `clang`, and MCP paths. `full` extracts the full profile. `run` and `vscode` sync automatically; `_internal/kilo-tpl sync` (Windows: `_internal\kilo-tpl.ps1 sync`) runs a sync without launching anything, and `apply` remains an alias.
 
@@ -412,7 +412,7 @@ The remaining details in this section apply to both interfaces. Open **Agent Beh
 
 - `cbm` is enabled by default. It stores its index under `.kilo-cache/cbm`. On POSIX the daemon socket directory is kept outside the project to stay under the 103-byte `AF_UNIX` limit: Linux uses `$XDG_RUNTIME_DIR/kc/<hash8>` when available, otherwise `/tmp/kc-<uid>/<hash8>`; macOS always uses `/tmp/kc-<uid>/<hash8>`. Windows keeps `.kilo-cache/cbm-rt`.
 - `rea` is disabled by default (`"enabled": false`) to preserve the model context window. Enable it only for deep Ghidra/JDK 25 work from `oc` `/mcp` or with `{"mcp": {"rea": {"enabled": true}}}` in `user/config.json`, then disable it again.
-- Start ELF triage with `llvm-readelf`, `llvm-nm`, and `llvm-objdump`; escalate to `rea` only for C pseudocode, structure offsets, `vtable` resolution, or stripped-function recovery, and only on Linux/WSL2/macOS.
+- Start ELF triage in the `full` profile with `llvm-readelf`, `llvm-nm`, and `llvm-objdump`; escalate to `rea` only for C pseudocode, structure offsets, `vtable` resolution, or stripped-function recovery, and only on Linux/WSL2/macOS.
 - Fatal `rea` errors (`"retryable": false`, `target_format_unsupported`, `capability_unavailable`, `provider_unavailable`, timeout) are never retried; fall back to `llvm-tools` or report the environment limit. Only parameter/state mistakes may be fixed and retried once.
 - On Windows, local `rea` Ghidra supports native PE and DOS MZ binaries. To decompile Linux/Android ELF (`.so`/`.o`) binaries, run `rea` on Linux or describe the remote host in `.kilo-hybrid.md`; on native Windows use `llvm-tools` instead.
 - Cold-start note: the first `rea_binary_session` call can report `runtime_unavailable` while the 5 s Java probe warms up. The template sets `REA_GHIDRA_STARTUP_TIMEOUT_MS=120000` and a 300000 ms MCP timeout; warm runs finish in under a second.
@@ -422,8 +422,8 @@ The remaining details in this section apply to both interfaces. Open **Agent Beh
 
 | Profile | Use case | Included |
 |---|---|---|
-| `core` | Embedded C/C++, code review, document conversion | `ripgrep`, `fd-find`, `jq` (Windows: `gojq`), `ast-grep`, `cppcheck`, `poppler`, `pandoc`, Python 3.11, `pandas`, `openpyxl`, `python-docx`, `python-pptx`, `pyserial`, `markitdown` with `docx/pdf/pptx/xlsx` extras |
-| `full` | Reverse engineering, decompilation, debugging, cross-compilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `clang-tools` (`clang-tidy`/`clang-format`), `lldb`, `zig`, `cmake`, `ninja`, `zstd`, `lz4`, `yara-python`, `construct`, `pyelftools`, `capstone`, `binwalk` and `dtc` (Linux/macOS), Ghidra, `jadx` 1.5.7, and `rea-agents` |
+| `core` | Embedded C/C++, code review, document conversion | `ripgrep`, `fd-find`, `jq` (Windows: `gojq`), `ast-grep`, `cppcheck`, `poppler`, `pandoc`, `tmux`/`ccache` (Linux), Python 3.11, `pandas`, `openpyxl`, `python-docx`, `python-pptx`, `pyserial`, `OpenBLAS` (Windows BLAS/LAPACK), `markitdown` with `docx/pdf/pptx/xlsx` extras |
+| `full` | Reverse engineering, decompilation, debugging, cross-compilation, REA MCP | Everything in `core` plus Node.js 22, OpenJDK 25, `llvm-tools`, bundled `clang`, `clang-tools` (`clang-tidy`/`clang-format`), `lldb`, `zig`, `cmake`, `ninja`, `zstd`, `lz4`, `yara-python`, `construct`, `pyelftools`, `capstone`, `LIEF`, `binwalk` and `dtc` (Linux/macOS), Ghidra, `jadx` 1.5.7, and `rea-agents` |
 
 ### Switching profiles (`core` vs `full`)
 
@@ -473,7 +473,7 @@ The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple S
 
 | Command | Purpose | Platforms |
 |---|---|---|
-| `opencode` / `opencode.exe` | OpenCode/Kilo CLI v2.4.3; syncs the project and starts an interactive session | All |
+| `opencode` / `opencode.exe` | OpenCode CLI v2.4.3; interactive session (launch via `kilo run` or `oc` to sync first) | All |
 | `rg` (`ripgrep`) | Fast literal and regular-expression text search | All |
 | `fd` (`fd-find`) | Fast file discovery by name or pattern | All |
 | `ast-grep` (`sg`) | Syntax-aware structural search and rewrites | All |
@@ -482,7 +482,8 @@ The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple S
 | `jadx` / `jadx.bat` | APK, DEX, and JAR decompilation; `JADX_OPTS=-Xmx4g` by default | Full profile |
 | `pyelftools` | Python ELF parsing library for sections, symbols, and relocations | Full profile |
 | `capstone` | Python disassembly library for lightweight instruction-level triage | Full profile |
-| `llvm-readelf`, `llvm-nm`, `llvm-objdump` | Native ELF inspection, symbol listing, and disassembly | All |
+| `lief` | Python binary parsing library for ELF, PE, and Mach-O formats | Full profile |
+| `llvm-readelf`, `llvm-nm`, `llvm-objdump` | Native ELF inspection, symbol listing, and disassembly | Full profile |
 | `clang` | Syntax checks, macro expansion, and native or cross-target object/assembly output | Full profile |
 | `clang-tidy` / `clang-format` | Deep C/C++ memory, lifetime, and UB analysis with `compile_commands.json`; source formatting | Full profile |
 | `lldb` | Batch-mode native debugging and core-dump analysis (`lldb -b -o ...`) | Full profile |
@@ -501,13 +502,13 @@ The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple S
 
 ## Troubleshooting
 
-- **Windows archive will not extract.** Join `.001` and `.002` first, then verify the exact byte count and SHA-256 in the split-archive section. Extract with `tar.exe -xf`, PowerShell `Expand-Archive`, or 7-Zip.
+- **Windows archive will not extract.** Join `.001` and `.002` first, then verify the result against the `SHA256SUMS.txt` file attached to the GitHub Release (or `dist/SHA256SUMS.txt` after a local build). Extract with `tar.exe -xf`, PowerShell `Expand-Archive`, or 7-Zip.
 - **The kit refuses to start on WSL2, NFS, or SMB.** Extract the kit into a native Linux filesystem such as `~/dev`; do not run it from `/mnt/c` or a network share. Projects themselves may remain on those filesystems because sync relocates `.kilo-cache` automatically.
 - **macOS reports an unidentified developer or quarantine warning.** Run `xattr -dr com.apple.quarantine "$KIT"` once after extraction.
 - **`jq` is missing on Windows.** Use `gojq` instead; both accept the same query syntax for the JSON workflows covered by the kit.
 - **`adb` is missing.** It is not shipped in the kit. Install Android platform-tools from your system SDK and ensure `adb` is on `PATH`; Xilinx/SoC vendor tools that bundle their own ADB also work.
 - **`jadx` fails with a memory error.** Set `JADX_OPTS` explicitly, for example `JADX_OPTS="-Xmx8g"` on a large APK. The default is `-Xmx4g`.
-- **A license or MKL check fails during a build.** Inspect the reported archive and run `python scripts/verify_licenses.py` directly; release builds intentionally refuse to continue until the record or missing text is fixed.
+- **A license, lockfile-sync, third-party-notice, or MKL check fails during a build.** Inspect the reported archive and run `python scripts/verify_licenses.py` directly; release builds intentionally refuse to continue until the license record, lockfile, notice text, or forbidden archive is fixed.
 - **The checksum does not match.** Re-download the artifact and compare it with the `SHA256SUMS.txt` file attached to the GitHub Release; for Windows, confirm that both split parts came from the same release.
 
 ## Managing project files
@@ -515,7 +516,7 @@ The `osx-arm64` release ships a native macOS arm64 Ghidra decompiler, so Apple S
 - **Managed files**: `.kilo/kilo.jsonc`, `.kilo-cache/opencode.json`, `kilo.code-workspace`, and the managed rule files (`embedded-core.md`, `re-tools.md` in the full profile, `isolated-env.md`) are overwritten by every sync. Keep personal changes in `user/` and project-specific notes in `.kilo-hybrid.md`.
 - **Custom rules**: add `.kilo/rules/<name>.md`; sync does not delete unknown rule files. To have them listed explicitly in `instructions`, put them in `user/config.json` as `instructions` entries (relative paths resolve against the kit root).
 - **IDA backend**: set `REA_IDA_MCP_CONFIG` to an absolute IDA MCP registration JSON in the `rea.environment` block of `user/config.json`, enable `rea` for the session, then disable it again.
-- **Cleanup**: run `kilo-tpl clean` (Unix) or `kilo-tpl.ps1 clean` (Windows), or use `kilo clean`. This removes generated project files and caches without touching `user/` or `.kilo-hybrid.md`.
+- **Cleanup**: run `_internal/kilo-tpl clean` (Unix) or `_internal\kilo-tpl.ps1 clean` (Windows), or use `kilo clean`. This removes generated project files and caches without touching `user/` or `.kilo-hybrid.md`.
 
 ## Building from source
 

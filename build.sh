@@ -10,7 +10,7 @@ if [ ! -f "$LAUNCHER_DIR/Start-Kilo.vbs" ]; then
 fi
 
 if [ ! -d "$BASE_DIR/kilo-kit/bin" ] || [ ! -d "$BASE_DIR/kilo-kit/opt" ]; then
-    echo "[ERROR] Missing kilo-kit/bin or kilo-kit/opt. Download kilo-kit-vendor-assets.zip from the GitHub Releases page, extract it to the repository root, verify its SHA256 against README.md, and rerun build.sh." >&2
+    echo "[ERROR] Missing kilo-kit/bin or kilo-kit/opt. Download kilo-kit-vendor-assets.zip from the GitHub Releases page, extract it to the repository root, verify its SHA256 against the SHA256SUMS.txt file attached to the GitHub Release, and rerun build.sh." >&2
     exit 1
 fi
 
@@ -65,6 +65,7 @@ for entry in "linux-64:sh" "osx-arm64:sh" "win-64:ps1"; do
           "$BASE_DIR/kilo-kit/kilo-tpl" "$BASE_DIR/kilo-kit/oc" \
           "$BASE_DIR/kilo-kit/THIRD_PARTY_NOTICES.md" "$BASE_DIR/kilo-kit/SOURCE_OFFER.md" "$INT_STAGE/"
     cp -R "$BASE_DIR/kilo-kit/scripts" "$INT_STAGE/scripts"
+    rm -rf "$INT_STAGE/scripts/__pycache__"
     cp -R "$BASE_DIR/kilo-kit/licenses" "$BASE_DIR/kilo-kit/rules" "$INT_STAGE/"
     cp -R "$BASE_DIR/kilo-kit/templates" "$ROOT_STAGE/templates"
     # The personal space is never staged or packaged.

@@ -5,6 +5,23 @@ KIT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INTERNAL="$KIT_ROOT/_internal"
 PROFILE_FILE="$INTERNAL/.active-profile"
 
+KIT_REAL="$(cd "$KIT_ROOT" && pwd -P)"
+if [ "$(uname -s)" = "Darwin" ]; then
+    KIT_FS="$(mount | awk -v p="$KIT_REAL" '
+        { i = index($0, " on "); if (!i) next; rest = substr($0, i + 4); j = index(rest, " ("); if (!j) next
+          mp = substr(rest, 1, j - 1); fs = substr(rest, j + 2); sub(/[,)].*/, "", fs)
+          if ((p == mp || mp == "/" || index(p, mp "/") == 1) && length(mp) >= best) { best = length(mp); found = fs } }
+        END { print found }')"
+else
+    KIT_FS="$(stat -f -c %T "$KIT_REAL" 2>/dev/null || true)"
+fi
+case "$KIT_FS" in
+    9p|nfs|nfs4|v9fs|smbfs|cifs|smb3)
+        echo "[ERROR] kilo-kit is on a remote filesystem ($KIT_FS). Extract it into a native Linux/macOS filesystem such as ~/dev and rerun kilo." >&2
+        exit 1
+        ;;
+esac
+
 chmod +x "$INTERNAL/init.sh" "$INTERNAL/kilo-tpl" "$INTERNAL/oc" 2>/dev/null || true
 
 # Personal space, native auth isolation, and user/.env import. The template

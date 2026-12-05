@@ -35,7 +35,7 @@ else:
 MARKER = "# >>> kilo-tpl >>>"
 END_MARKER = "# <<< kilo-tpl <<<"
 MCP_TIMEOUT_MS = 300000
-REMOTE_CACHE_FS = ("nfs", "nfs4", "9p")
+REMOTE_CACHE_FS = ("nfs", "nfs4", "9p", "v9fs", "smbfs", "cifs", "smb3")
 # POSIX AF_UNIX sun_path is 104 bytes on macOS (103 usable) and 108 on Linux.
 # The CBM daemon appends "cbm-daemon-<uid>/cbm-<16hex>.startup-v2.lock", so the
 # runtime directory must stay short enough for that suffix to fit.

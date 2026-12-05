@@ -8,7 +8,7 @@ if (-not (Test-Path (Join-Path $LauncherDir "Start-Kilo.vbs"))) {
 }
 
 if ((-not (Test-Path (Join-Path $BaseDir "kilo-kit\bin"))) -or (-not (Test-Path (Join-Path $BaseDir "kilo-kit\opt")))) {
-    throw "Missing kilo-kit/bin or kilo-kit/opt. Download kilo-kit-vendor-assets.zip from the GitHub Releases page, extract it to the repository root, verify its SHA256 against README.md, and rerun build.ps1."
+    throw "Missing kilo-kit/bin or kilo-kit/opt. Download kilo-kit-vendor-assets.zip from the GitHub Releases page, extract it to the repository root, verify its SHA256 against the SHA256SUMS.txt file attached to the GitHub Release, and rerun build.ps1."
 }
 
 # All release zips carry POSIX 0755 modes. Windows tar.exe writes 0666 for Unix
@@ -142,6 +142,7 @@ foreach ($plat in @(
 
     Copy-Item -Force "$BaseDir\kilo-kit\*.sh", "$BaseDir\kilo-kit\*.ps1", "$BaseDir\kilo-kit\kilo-tpl", "$BaseDir\kilo-kit\oc", "$BaseDir\kilo-kit\THIRD_PARTY_NOTICES.md", "$BaseDir\kilo-kit\SOURCE_OFFER.md" "$intStage\"
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\scripts" "$intStage\scripts"
+    Remove-Item -Recurse -Force "$intStage\scripts\__pycache__" -ErrorAction SilentlyContinue
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\licenses", "$BaseDir\kilo-kit\rules" "$intStage\"
     Copy-Item -Recurse -Force "$BaseDir\kilo-kit\templates" "$rootStage\templates"
     # The personal space is never staged or packaged.

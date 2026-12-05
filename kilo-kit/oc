@@ -16,7 +16,7 @@ if [ "$(uname -s)" = "Darwin" ]; then
 else
     KIT_FS="$(stat -f -c %T "$KIT_REAL" 2>/dev/null || true)"
 fi
-case "$KIT_FS" in 9p|nfs|nfs4|v9fs|smbfs) KIT_ON_REMOTE=1 ;; *) KIT_ON_REMOTE=0 ;; esac
+case "$KIT_FS" in 9p|nfs|nfs4|v9fs|smbfs|cifs|smb3) KIT_ON_REMOTE=1 ;; *) KIT_ON_REMOTE=0 ;; esac
 if [ "$KIT_ON_REMOTE" = "1" ] || [ ! -x "$RUNTIME_BIN" ]; then
     echo "[ERROR] kilo-kit runtime check failed: '$RUNTIME_BIN' missing/not executable or kilo-kit is on a 9p/NFS/SMB filesystem. Extract the matching platform zip with native unzip under ~/dev (WSL2/Linux or macOS), not from Windows into /mnt/c or a network share." >&2
     exit 1

@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-"""Verify that every packed conda/PyPI artifact has a license record.
+"""Verify packed artifacts, license records, and release compliance.
 
 The release packs contain self-extracting base64 tar archives. Each conda
 package is checked against the license metadata in licenses/pixi.lock, and each
 wheel is checked against licenses/pypi-packages-manifest.txt plus the wheel's
 own license files and metadata. Proprietary MKL archives are rejected.
+
+Additional release gates:
+  * The root pixi.lock and kilo-kit/licenses/pixi.lock must be byte-identical.
+  * Standalone GPL expressions are rejected unless the component is covered by
+    the written offer in kilo-kit/SOURCE_OFFER.md; AGPL is always rejected.
+    LGPL and linking/runtime exceptions (LLVM, Classpath, GCC) are allowed.
+  * kilo-kit/THIRD_PARTY_NOTICES.md must exist, be non-empty, and mention the
+    core toolchain components shipped in the packs.
 
 Usage:
     python scripts/verify_licenses.py
@@ -23,7 +31,59 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACK_DIR = os.path.join(ROOT, "kilo-kit", "packs")
 LICENSE_DIR = os.path.join(ROOT, "kilo-kit", "licenses")
 LOCK_PATH = os.path.join(LICENSE_DIR, "pixi.lock")
+ROOT_LOCK_PATH = os.path.join(ROOT, "pixi.lock")
 PYPI_MANIFEST = os.path.join(LICENSE_DIR, "pypi-packages-manifest.txt")
+SOURCE_OFFER_PATH = os.path.join(ROOT, "kilo-kit", "SOURCE_OFFER.md")
+THIRD_PARTY_NOTICES_PATH = os.path.join(ROOT, "kilo-kit", "THIRD_PARTY_NOTICES.md")
+
+REQUIRED_NOTICE_COMPONENTS = [
+    "OpenCode",
+    "Kilo Code",
+    "codebase-memory-mcp",
+    "Ghidra",
+    "jadx",
+    "REA",
+    "OpenJDK",
+    "Node.js",
+    "LLVM",
+    "Clang",
+    "LLDB",
+    "Zig",
+    "CMake",
+    "Ninja",
+    "Zstandard",
+    "LZ4",
+    "yara-python",
+    "clang-tools",
+    "construct",
+    "pyserial",
+    "capstone",
+    "pyelftools",
+    "binwalk",
+    "dtc",
+    "markitdown",
+    "Magika",
+    "FlatBuffers",
+    "cobble",
+    "LIEF",
+    "ripgrep",
+    "fd-find",
+    "ast-grep",
+    "pandoc",
+    "Poppler",
+    "cppcheck",
+    "ccache",
+    "OpenBLAS",
+    "SQLite",
+    "FreeType",
+    "Microsoft",
+]
+
+ALLOWED_LICENSE_EXCEPTIONS = ("llvm-exception", "classpath-exception", "gcc-exception")
+GPL_TERM_RE = re.compile(r"^GPL(?:-[0-9][A-Za-z0-9.+-]*)?$", re.IGNORECASE)
+AGPL_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z])AGPL(?:-[0-9][A-Za-z0-9.+-]*)?", re.IGNORECASE
+)
 
 REQUIRED_LICENSE_TEXTS = {
     "cobble": "cobble-LICENSE.txt",
@@ -125,6 +185,182 @@ def load_pypi_manifest():
     return records
 
 
+def conda_package_name(basename):
+    """Return the package name portion of a conda archive filename."""
+    stem = re.sub(r"\.(?:conda|tar\.bz2)$", "", basename, flags=re.IGNORECASE)
+    parts = stem.rsplit("-", 2)
+    return parts[0] if len(parts) == 3 else stem
+
+
+def load_source_offer_packages():
+    """Return package names explicitly covered by the written source offer.
+
+    The kit intentionally ships a small set of audited GPL command-line tools
+    (for example pandoc, poppler, cppcheck, and ccache). They are permitted only
+    when the written offer lists the component, so a new standalone GPL package
+    fails verification until it is audited and documented. AGPL is never allowed.
+    """
+    approved = set()
+    if not os.path.isfile(SOURCE_OFFER_PATH):
+        return approved
+    for line in read_text(SOURCE_OFFER_PATH).splitlines():
+        if not line.startswith("| `"):
+            continue
+        parts = line.split("|")
+        if len(parts) < 4:
+            continue
+        name = parts[1].strip().strip("`").strip()
+        if name:
+            approved.add(name.lower())
+    return approved
+
+
+def _strip_outer_parens(expr):
+    expr = expr.strip()
+    while expr.startswith("(") and expr.endswith(")"):
+        depth = 0
+        whole = True
+        for index, char in enumerate(expr):
+            if char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0 and index != len(expr) - 1:
+                    whole = False
+                    break
+        if not whole:
+            break
+        expr = expr[1:-1].strip()
+    return expr
+
+
+def _split_top_level(expr, operator):
+    """Split on a top-level SPDX AND/OR operator, respecting parentheses."""
+    parts = []
+    depth = 0
+    start = 0
+    marker = " %s " % operator
+    upper = expr.upper()
+    index = 0
+    while index < len(expr):
+        char = expr[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif depth == 0 and upper.startswith(marker, index):
+            parts.append(expr[start:index])
+            index += len(marker)
+            start = index
+            continue
+        index += 1
+    parts.append(expr[start:])
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _license_term_allowed(term, package_name, approved):
+    term = _strip_outer_parens(term)
+    if not term:
+        return True, None
+    if AGPL_TOKEN_RE.search(term):
+        return False, "AGPL is not permitted"
+
+    if " WITH " in term.upper():
+        base, exception = re.split(r"\s+WITH\s+", term, maxsplit=1, flags=re.IGNORECASE)
+        lowered = exception.strip().lower()
+        if any(token in lowered for token in ALLOWED_LICENSE_EXCEPTIONS):
+            return True, None
+        term = base.strip()
+
+    if re.match(r"^LGPL", term, re.IGNORECASE):
+        return True, None
+    if GPL_TERM_RE.match(term):
+        if package_name and package_name.lower() in approved:
+            return True, None
+        return False, (
+            "standalone %s is not listed in SOURCE_OFFER.md" % term
+        )
+    return True, None
+
+
+def license_expression_reason(expr, package_name, approved):
+    """Return a policy reason when the expression is not acceptable."""
+    expr = _strip_outer_parens(expr)
+    if not expr:
+        return None
+
+    # AGPL is never allowed, even as one branch of a disjunction.
+    if AGPL_TOKEN_RE.search(expr):
+        return "AGPL is not permitted"
+
+    or_parts = _split_top_level(expr, "OR")
+    if len(or_parts) > 1:
+        reasons = []
+        for part in or_parts:
+            reason = license_expression_reason(part, package_name, approved)
+            if reason is None:
+                return None
+            reasons.append(reason)
+        return reasons[0] or "no permitted alternative"
+
+    and_parts = _split_top_level(expr, "AND")
+    if len(and_parts) > 1:
+        for part in and_parts:
+            reason = license_expression_reason(part, package_name, approved)
+            if reason is not None:
+                return reason
+        return None
+
+    _, reason = _license_term_allowed(expr, package_name, approved)
+    return reason
+
+
+def license_policy_reason(license_name, package_name, approved):
+    if not license_name or license_name == "UNKNOWN":
+        return None
+    return license_expression_reason(license_name, package_name, approved)
+
+
+def check_lockfile_sync():
+    errors = []
+    if not os.path.isfile(ROOT_LOCK_PATH):
+        errors.append("missing root pixi.lock")
+    if not os.path.isfile(LOCK_PATH):
+        errors.append("missing kilo-kit/licenses/pixi.lock")
+    if os.path.isfile(ROOT_LOCK_PATH) and os.path.isfile(LOCK_PATH):
+        with open(ROOT_LOCK_PATH, "rb") as handle:
+            root_data = handle.read()
+        with open(LOCK_PATH, "rb") as handle:
+            kit_data = handle.read()
+        if root_data != kit_data:
+            errors.append(
+                "pixi.lock mismatch: root pixi.lock and "
+                "kilo-kit/licenses/pixi.lock are not byte-identical"
+            )
+    return errors
+
+
+def check_third_party_notices():
+    errors = []
+    if not os.path.isfile(THIRD_PARTY_NOTICES_PATH):
+        return ["missing kilo-kit/THIRD_PARTY_NOTICES.md"]
+    text = read_text(THIRD_PARTY_NOTICES_PATH)
+    if not text.strip():
+        return ["kilo-kit/THIRD_PARTY_NOTICES.md is empty"]
+    lowered = text.lower()
+    missing = [
+        component
+        for component in REQUIRED_NOTICE_COMPONENTS
+        if component.lower() not in lowered
+    ]
+    if missing:
+        errors.append(
+            "kilo-kit/THIRD_PARTY_NOTICES.md is missing components: %s"
+            % ", ".join(missing)
+        )
+    return errors
+
+
 def pack_members(pack_path):
     with open(pack_path, "rb") as handle:
         data = handle.read()
@@ -208,13 +444,39 @@ def main():
     errors = []
     conda_records = load_lock_records()
     pypi_records = load_pypi_manifest()
+    approved_copyleft = load_source_offer_packages()
+
+    errors.extend(check_lockfile_sync())
+    errors.extend(check_third_party_notices())
 
     for filename, license_name in REQUIRED_LICENSE_TEXTS.items():
         if not os.path.isfile(os.path.join(LICENSE_DIR, license_name)):
             errors.append("missing required license text: %s" % license_name)
 
-    if not os.path.isfile(os.path.join(ROOT, "kilo-kit", "SOURCE_OFFER.md")):
+    if not os.path.isfile(SOURCE_OFFER_PATH):
         errors.append("missing kilo-kit/SOURCE_OFFER.md")
+
+    policy_seen = set()
+    for basename, license_name in conda_records.items():
+        package_name = conda_package_name(basename)
+        key = (package_name.lower(), license_name)
+        if key in policy_seen:
+            continue
+        policy_seen.add(key)
+        reason = license_policy_reason(license_name, package_name, approved_copyleft)
+        if reason:
+            errors.append(
+                "conda %s: license policy violation (%s): %s"
+                % (basename, license_name, reason)
+            )
+
+    for (package_name, version), license_name in pypi_records.items():
+        reason = license_policy_reason(license_name, package_name, approved_copyleft)
+        if reason:
+            errors.append(
+                "pypi %s %s: license policy violation (%s): %s"
+                % (package_name, version, license_name, reason)
+            )
 
     pack_names = sorted(
         name for name in os.listdir(PACK_DIR)

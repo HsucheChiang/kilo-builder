@@ -17,6 +17,23 @@ case "$OS" in
     *)      echo "Unsupported OS: $OS"; exit 1 ;;
 esac
 
+KIT_REAL="$(cd "$KIT_DIR" && pwd -P)"
+if [ "$OS" = "Darwin" ]; then
+    KIT_FS="$(mount | awk -v p="$KIT_REAL" '
+        { i = index($0, " on "); if (!i) next; rest = substr($0, i + 4); j = index(rest, " ("); if (!j) next
+          mp = substr(rest, 1, j - 1); fs = substr(rest, j + 2); sub(/[,)].*/, "", fs)
+          if ((p == mp || mp == "/" || index(p, mp "/") == 1) && length(mp) >= best) { best = length(mp); found = fs } }
+        END { print found }')"
+else
+    KIT_FS="$(stat -f -c %T "$KIT_REAL" 2>/dev/null || true)"
+fi
+case "$KIT_FS" in
+    9p|nfs|nfs4|v9fs|smbfs|cifs|smb3)
+        echo "[ERROR] kilo-kit is on a remote filesystem ($KIT_FS). Extract it into a native Linux/macOS filesystem such as ~/dev and rerun init.sh." >&2
+        exit 1
+        ;;
+esac
+
 PACK_SH="$KIT_DIR/packs/kilo-$PROFILE-$PLAT.sh"
 if [ ! -f "$PACK_SH" ]; then
     echo "[ERROR] Pack not found: $PACK_SH"
@@ -50,4 +67,4 @@ else
 fi
 
 echo "[DONE] Active profile: $PROFILE"
-echo "       Navigate to your project and run the 'kilo' launcher (or: kilo-tpl sync)"
+echo "       Navigate to your project and run the 'kilo' launcher (or: _internal/kilo-tpl sync)"
